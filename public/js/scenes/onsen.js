@@ -86,6 +86,7 @@ export function build({ screenTex }) {
     win: { set(open) { doors[0].position.x = -2.24 - open * .72; doors[3].position.x = 2.24 + open * .72; doors[1].position.x = -.75 - open * 1.98; doors[2].position.x = .75 + open * 1.98; } },
     cam: { pos: [0, 1.08, 3.55], look: [.02, .80, 0], fov: 47, range: [.5, .16] },
     fairy: { home: [.74, T, 1.92], fly: [.92, 1.0, 1.5], s: 1 },
+    cine: { dur: 28, pos: [[0, 1.08, 3.55], [0, 1.0, 1.2], [0, .7, -.6], [-1.6, .05, -2.6], [-1.4, 0, -4.4], [1.2, .5, -6.4], [1.6, 3.2, -10], [0, 7, -16]], look: [[0, .8, -10], [0, .3, -10], [-1, -.3, -5], [-1.5, -.4, -7], [2.8, .2, -7.2], [4.2, 1.4, -10], [0, 5, -40], [0, 16, -150]] },
     precip: { min: new THREE.Vector3(-10, WY, -18), max: new THREE.Vector3(10, 7, -.75) }, shadow: 9, env: .32, center: [0, 0, -2.5],
     update(dt, t, e, st) {
       for (const { g, l, k } of lan) { l.intensity = k * e.lamp * (.92 + .08 * Math.sin(t * 7 + k) * Math.sin(t * 3.1)); if (g) g.rotation.z = Math.sin(t * .9 + g.position.x) * .035 * (1 + U.uWind.value); }

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 
 export const U = {
+  uShop: { value: 0 }, // 가게와 창문 불빛의 세기
   uTime: { value: 0 },
   uTop: { value: new THREE.Color() },
   uHor: { value: new THREE.Color() },
@@ -21,6 +22,10 @@ export const U = {
   uSnowAcc: { value: 0 },
   uWet: { value: 0 },
   uOut: { value: 2.2 },
+  uCity: { value: 0 },
+  uMoonR: { value: .024 },
+  uFlash: { value: new THREE.Color(0, 0, 0) },
+  uFree: { value: new THREE.Vector3() },
   uWind: { value: 0.4 },
   uFogCol: { value: new THREE.Color() },
 };

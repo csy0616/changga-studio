@@ -17,9 +17,9 @@ export function makeRain(count, min, max) {
   g.setAttribute('aEnd', new THREE.BufferAttribute(end, 1));
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { ...U, uMinY: { value: min.y }, uH: { value: max.y - min.y } },
-    vertexShader: `attribute float aEnd;uniform float uTime,uMinY,uH,uWind;varying float vA;
-      void main(){vec3 p=position;float sp=9.+4.*fract(p.x*13.7);
+    uniforms: { ...U, uMinY: { value: min.y }, uH: { value: max.y - min.y }, uB: { value: new THREE.Vector4(min.x, min.z, max.x - min.x, max.z - min.z) } },
+    vertexShader: `attribute float aEnd;uniform float uTime,uMinY,uH,uWind;uniform vec3 uFree;uniform vec4 uB;varying float vA;
+      void main(){vec3 p=position;if(uFree.z>.5){vec2 c=uFree.xy;p.xz=c+mod(p.xz-uB.xy-c,uB.zw)-uB.zw*.5;}float sp=9.+4.*fract(p.x*13.7);
         p.y=uMinY+mod(p.y-uMinY-uTime*sp,uH);float L=.34;
         p.y+=aEnd*L;p.x+=(p.y-uMinY)*-.06*(1.+uWind);
         vec4 m=modelViewMatrix*vec4(p,1.);vA=(1.-aEnd*.9)*smoothstep(26.,2.,-m.z)*smoothstep(.1,.8,-m.z);gl_Position=projectionMatrix*m;}`,
@@ -42,9 +42,9 @@ export function makeSnow(count, min, max) {
   g.setAttribute('aS', new THREE.BufferAttribute(s, 1));
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { ...U, uMinY: { value: min.y }, uH: { value: max.y - min.y }, uPx: { value: 900 } },
-    vertexShader: `attribute float aS;uniform float uTime,uMinY,uH,uWind,uPx;varying float vA;
-      void main(){vec3 p=position;float f=aS*6.28;
+    uniforms: { ...U, uMinY: { value: min.y }, uH: { value: max.y - min.y }, uB: { value: new THREE.Vector4(min.x, min.z, max.x - min.x, max.z - min.z) }, uPx: { value: 900 } },
+    vertexShader: `attribute float aS;uniform float uTime,uMinY,uH,uWind,uPx;uniform vec3 uFree;uniform vec4 uB;varying float vA;
+      void main(){vec3 p=position;if(uFree.z>.5){vec2 c=uFree.xy;p.xz=c+mod(p.xz-uB.xy-c,uB.zw)-uB.zw*.5;}float f=aS*6.28;
         p.y=uMinY+mod(p.y-uMinY-uTime*(.45+.35*aS),uH);
         p.x+=sin(uTime*.6+f*3.)*.28+sin(uTime*.23+p.y)*.3*uWind;p.z+=cos(uTime*.5+f*2.)*.2;
         vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;

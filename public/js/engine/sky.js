@@ -11,6 +11,7 @@ const KEYS = [
   [8.5,   24, -46, '#3b7cc2', '#cfe2ec', '#fff0dc', 3.4, .85, .25, 0,   .05],
   [13,    46, -40, '#2a70bf', '#b9d8ea', '#fff8ec', 4.2, 1.0, .12, 0,   0],
   [16,    25,  -22, '#3676b8', '#c4dae4', '#ffe6c0', 3.4, .92, .22, 0,   .05],
+  [16.8,  15,   4, '#4f80bb', '#f3cfa2', '#ffcf98', 2.7, .80, .6,  0,   .15],
   [17.6,   8,  13, '#4a639c', '#ffb06a', '#ffa55c', 3.3, .70, 1.0, .05, .35],
   [18.4,   2,  15, '#374a86', '#ff8a5c', '#ff7a40', 1.9, .52, 1.1, .3,  .7],
   [19.1,  -5,  17, '#1b2c61', '#b56a86', '#c07a9a', .30, .38, .6,  .65, .95],
@@ -61,7 +62,7 @@ export function setSky(hour, over) {
   U.uLightDir.value.copy(env.lightDir);
   env.ambCol.copy(U.uTop.value).lerp(U.uHor.value, .55);
   const m = Math.max(env.ambCol.r, env.ambCol.g, env.ambCol.b) || 1; env.ambCol.multiplyScalar(1 / m);
-  U.uFogCol.value.copy(U.uHor.value).lerp(U.uTop.value, .12);
+  U.uFogCol.value.copy(U.uHor.value).lerp(U.uTop.value, .16);
 }
 
 export function makeSky() {
@@ -71,7 +72,7 @@ export function makeSky() {
       vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(vD,1.);gl_Position=p.xyww;}`,
     fragmentShader: `
       varying vec3 vD;uniform vec3 uTop,uHor,uSunCol,uSunDir,uMoonDir;
-      uniform float uTime,uGlow,uNight,uCloud,uOver,uDisc,uRainbow;${NOISE}
+      uniform float uTime,uGlow,uNight,uCloud,uOver,uDisc,uRainbow,uCity,uMoonR;uniform vec3 uFlash;${NOISE}
       vec3 hue(float h){return clamp(abs(fract(h+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);}
       void main(){
         vec3 d=normalize(vD);float y=max(d.y,0.);
@@ -88,9 +89,12 @@ export function makeSky() {
           float st=step(.935,h21(id+3.7))*smoothstep(.075,.0,length(fract(sp)-.2-.6*r));
           st*=.55+.45*sin(uTime*(1.+3.*r.x)+r.y*40.);
           c+=vec3(.8,.88,1.)*st*1.5*uNight*uNight*smoothstep(.03,.3,d.y)*(1.-uOver);
-          float md=dot(d,uMoonDir);float disc=smoothstep(.99965,.99975,md);
-          vec2 mu=(d-uMoonDir*md).xy*90.;
-          c+=low*(1.-uOver*.9)*(vec3(1.,.96,.86)*disc*(1.5-.7*fbm(mu+4.))*uDisc*1.6+vec3(.35,.45,.7)*(pow(max(md,0.),600.)*.35+pow(max(md,0.),24.)*.05));
+          float md=dot(d,uMoonDir);vec3 mx=normalize(cross(vec3(0.,1.,0.),uMoonDir)),my=cross(uMoonDir,mx);vec2 mu=vec2(dot(d,mx),dot(d,my))/uMoonR;float mr=length(mu);
+          float disc=smoothstep(1.,.965,mr)*step(0.,md)*low*(1.-uOver*.35);
+          // 달의 바다와 분화구, 가장자리로 갈수록 어두워지는 둥근 면
+          float mare=smoothstep(.42,.68,fbm(mu*1.5+vec2(4.1,1.7)));float cr=fbm(mu*7.)*.22+vn(mu*19.)*.08;vec3 mc=vec3(1.,.95,.84)*(1.02-.36*mare-cr)*(.62+.38*sqrt(max(0.,1.-mr*mr)));
+          c=mix(c,mc*1.75*mix(.25,1.,uDisc),disc);
+          float ha=max(0.,mr-1.);c+=low*(1.-uOver*.72)*(1.-disc)*vec3(.62,.66,.80)*(exp(-ha*2.2)*.26+exp(-ha*.42)*.085);
         }
         // 해
         c+=uSunCol*smoothstep(.99955,.9998,sd)*22.*uDisc*(1.-uOver)*step(-.02,uSunDir.y);
@@ -106,8 +110,18 @@ export function makeSky() {
           vec3 shade=mix(uTop,uHor,.45)*mix(.95,.7,uGlow*.6);
           vec3 cc=mix(shade,lightc,lit);cc=mix(cc,mix(uTop,uHor,.5)*(.75+.5*n1),uOver*.9);
           cc=mix(cc,mix(uTop,uHor,.7)*1.25,uNight);
-          c=mix(c,cc,den*smoothstep(.015,.17,d.y)*mix(.82,.95,uOver));
+          cc+=vec3(1.,.55,.34)*uCity*uNight*(.10+.22*n1)*exp(-d.y*2.6); // 도시 불빛을 머금은 구름
+          {float mk=1.;vec3 mdv=d-uMoonDir;mk=mix(1.,.30,smoothstep(uMoonR*2.6,uMoonR*.8,length(mdv))*uNight);c=mix(c,cc,den*smoothstep(.015,.17,d.y)*mix(.82,.95,uOver)*mk);}
+          // 지평선 위로 피어오르는 적운
+          float az=atan(d.x,-d.z);vec2 k=vec2(az*3.1+uTime*.0011,d.y*7.5);
+          if(d.y<.42){vec2 w=vec2(fbm(k*1.7),fbm(k*1.7+5.2));float base=vn(vec2(az*1.7+2.,3.))*.62+vn(vec2(az*4.3,8.))*.38;
+            float shp=fbm(k*vec2(1.6,1.9)+w*.95)+.20*vn(k*11.+w*3.);float top=base*1.32-.16;float dn=smoothstep(.0,.16,shp*.95+top-d.y*4.2-.62)*smoothstep(.0,.035,d.y);
+            vec2 sdv=normalize(vec2(uSunDir.x-d.x,(uSunDir.y-d.y)*2.+.35));float s2=fbm((k+sdv*.17)*vec2(1.6,1.9)+w*.95);float L=clamp((shp-s2)*3.4+.42+d.y*1.1,0.,1.35);
+            vec3 hi=mix(vec3(1.02,1.0,.97),uHor*.7+uSunCol*.78,clamp(uGlow*1.1,0.,1.));vec3 lo=mix(uTop,uHor,.62)*mix(.92,.66,clamp(uGlow,0.,1.));
+            vec3 cu=mix(lo,hi,L);cu=mix(cu,mix(uTop,uHor,.75)*(1.05+.5*L)+vec3(.9,.5,.32)*uCity*.09,uNight);c=mix(c,cu,dn*.94*(1.-uOver)*mix(1.,.55,uNight));}
         }
+        c+=uFlash*(.030+.10*exp(-y*2.2));
+        c+=vec3(1.,.50,.27)*uCity*uNight*.15*exp(-y*6.5);
         if(uRainbow>.01){
           vec3 rc=normalize(vec3(-.42,-.36,-.83));float a=degrees(acos(clamp(dot(d,rc),-1.,1.)));
           float k=(a-39.5)/3.6;float band=smoothstep(0.,.2,k)*smoothstep(1.,.8,k);

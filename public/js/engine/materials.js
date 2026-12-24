@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { U, NOISE } from './glsl.js';
 
-export function outdoor(mat, { windows = 0, wind = 0, snow = 1, cell = [3.4, 3.3], lit = .5 } = {}) {
+export function outdoor(mat, { windows = 0, wind = 0, snow = 1, cell = [3.4, 3.3], lit = .5, fx = '', glow = 0 } = {}) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -22,37 +22,39 @@ export function outdoor(mat, { windows = 0, wind = 0, snow = 1, cell = [3.4, 3.3
       #endif
       vWp=(modelMatrix*w).xyz;vWn=normalize(mat3(modelMatrix)*n);}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWp,vWn,vLp,vLn;varying float vSeed;uniform float uTime,uNight,uSnowAcc,uWet,uOut,uGlow;uniform vec3 uTop,uHor;${NOISE}
+      varying vec3 vWp,vWn,vLp,vLn;varying float vSeed;uniform float uTime,uNight,uSnowAcc,uWet,uOut,uGlow,uRain,uShop;uniform vec3 uTop,uHor;${NOISE}
       float gWin=0.,gLit=0.,gSn=0.;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       ${windows ? `if(abs(vLn.y)<.5){vec2 f=(abs(vLn.x)>.5?vLp.zy:vLp.xy)/vec2(${cell[0].toFixed(2)},${cell[1].toFixed(2)})+vec2(.5+vSeed*3.,.5);
         vec2 id=floor(f),q=fract(f);float fw=max(fwidth(f.x),fwidth(f.y));
         float m=smoothstep(.10-fw,.14+fw,q.x)*smoothstep(.90+fw,.86-fw,q.x)*smoothstep(.20-fw,.24+fw,q.y)*smoothstep(.88+fw,.84-fw,q.y);
         m=mix(m,.46,smoothstep(.16,.5,fw));gWin=m;
-        float r=h21(id+vSeed*91.+floor(vLn.xz*3.)*17.);gLit=mix(step(${(1 - lit).toFixed(2)},r)*(.45+.9*fract(r*17.3)),${(lit * .62).toFixed(2)},smoothstep(.16,.5,fw)*.72);
+        float r=h21(id+floor(vSeed*997.+.5)*.37+floor(vLn.xz*3.+.5)*17.);gLit=mix(step(${(1 - lit).toFixed(2)},r)*(.45+.9*fract(r*17.3)),${(lit * .62).toFixed(2)},smoothstep(.16,.5,fw)*.72);
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.10,.14,.19),uHor*.42+uTop*.10,.35+.25*fract(r*5.)),m*.88);}` : ''}
+      ${fx}
       ${snow ? `gSn=smoothstep(.30,.72,vWn.y+(vn(vWp.xz*5.)-.5)*.45)*uSnowAcc*${snow.toFixed(2)};
         diffuseColor.rgb=mix(diffuseColor.rgb*(1.-uWet*.38),vec3(.86,.90,.96),gSn);` : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor=mix(roughnessFactor,roughnessFactor*.34,uWet*(1.-gSn)*step(.0,vWn.y));roughnessFactor=mix(roughnessFactor,.12,gWin*.9);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      ${glow ? `totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.80,.55)*(.10+uShop)*${glow.toFixed(2)};` : ''}
       ${windows ? `totalEmissiveRadiance+=mix(vec3(1.,.66,.34),vec3(.85,.92,1.),step(.86,fract(gLit*7.7+vSeed)))*gWin*gLit*smoothstep(.12,.7,uNight)*${windows.toFixed(2)};` : ''}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       reflectedLight.indirectDiffuse*=uOut;`);
   };
-  mat.customProgramCacheKey = () => `out${windows}|${wind}|${snow}|${cell}|${lit}`;
+  mat.customProgramCacheKey = () => `out${windows}|${wind}|${snow}|${cell}|${lit}|${glow}|${fx}`;
   return mat;
 }
 
 /** 비 오는 날의 유리: three의 굴절 패스 위에 흐르는 빗방울 법선과 김 서림을 얹는다 */
 export function glassMaterial() {
   const m = new THREE.MeshPhysicalMaterial({ transmission: 1, roughness: 0, thickness: .12, ior: 1.45, metalness: 0, color: 0xffffff, depthWrite: false, envMapIntensity: .25, specularIntensity: .35 });
-  m.userData.fog = { value: 0 }; m.userData.wet = { value: 0 };
+  m.userData.fog = { value: 0 }; m.userData.wet = { value: 0 }; m.userData.frost = { value: 0 };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: U.uTime, uFogG: m.userData.fog, uWetG: m.userData.wet });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=(modelMatrix*vec4(position,1.)).xy;');
+    Object.assign(s.uniforms, { uTime: U.uTime, uFogG: m.userData.fog, uWetG: m.userData.wet, uFrostG: m.userData.frost });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG,vGu;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=(modelMatrix*vec4(position,1.)).xy;vGu=uv;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vG;uniform float uTime,uFogG,uWetG;${NOISE}
+      varying vec2 vG,vGu;uniform float uTime,uFogG,uWetG,uFrostG;float gFr=0.;${NOISE}
       vec3 gD=vec3(0.);
       // 맺혀 있는 작은 물방울
       vec3 still(vec2 p,float s){p*=s;vec2 i=floor(p);vec2 r=h22(i+s);vec2 c=.25+.5*r;vec2 d=fract(p)-c;
@@ -71,9 +73,13 @@ export function glassMaterial() {
         return vec3(d/.15*m+vec2((fx-cx)*8.*tr,0.)*.5*bead,max(m,tr*.85));}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         gD=still(vG,26.)+still(vG+3.3,15.)*.9+run(vG,9.,0.)+run(vG+.37,5.5,4.7);gD*=uWetG;
-        roughnessFactor=mix(uFogG*(.8+.3*fbm(vG*2.3)),.03,clamp(gD.z,0.,1.));`)
+        roughnessFactor=mix(uFogG*(.8+.3*fbm(vG*2.3)),.03,clamp(gD.z,0.,1.));
+        // 창 가장자리부터 자라는 성에
+        if(uFrostG>.01){vec2 e=min(vGu,1.-vGu);float ed=min(e.x*1.1,e.y);vec2 q=vG*7.;float cr=0.;for(int k=0;k<4;k++){vec2 w=noised(q*.6).yz;cr+=pow(1.-abs(noised(q+w*.8).x*2.-1.),5.)/float(k+1);q=mat2(1.5,1.3,-1.3,1.5)*q;}
+          gFr=clamp((smoothstep(.20,.0,ed+(fbm(vG*3.)-.5)*.16)*(.40+.8*cr))*uFrostG,0.,1.);roughnessFactor=mix(roughnessFactor,.62,gFr);}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        normal=normalize(normal+vec3(gD.xy*.62,0.));`);
+        normal=normalize(normal+vec3(gD.xy*.62,0.));`)
+      .replace('#include <opaque_fragment>', 'outgoingLight=mix(outgoingLight,outgoingLight*.55+vec3(.42,.47,.54)*(.25+.5*dot(outgoingLight,vec3(.33))),gFr*.75);\n#include <opaque_fragment>');
   };
   return m;
 }

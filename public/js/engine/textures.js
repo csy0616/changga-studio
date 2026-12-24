@@ -32,19 +32,19 @@ const once = (k, f) => (cache[k] ||= f());
 export const wood = (light, dark, planks = 0, rep = [1, 1], rough = .55) => {
   const key = `w${light}${dark}${planks}`;
   const A = rgb(light), B = rgb(dark);
+  // 통판은 좁은 판재 여섯 장을 붙인 집성목. 판마다 색과 무늬(엇결·곧은결)가 다르다
   const f = (u, v) => {
-    let pl = 0, seam = 0, off = 0;
-    if (planks) { const r = v * planks; pl = Math.floor(r); const e = Math.min(r - pl, 1 - (r - pl)); off = noise(pl * 7.3, 3.1); const j = (u + off) % 1; seam = (e < .018 || j < .0018) ? 1 : 0; }
-    const y = v * (planks || 1) * 3 + pl * 11.7;
-    const warp = fbm(u * 3 + pl * 5, y * 1.5, 256, 3) * 2.2;
-    const ring = .5 + .5 * Math.sin((y * 5 + warp * 5) * 2.4);
-    const fine = noise(u * 10 + pl * 3, v * 150, 1e6);
-    return { t: Math.min(1, ring * .42 + fine * .26 + off * .34), seam, fine };
+    const n = planks || 6, r = v * n, pl = Math.floor(r), q = r - pl - .5, off = noise(pl * 7.3 + 1, 3.1), o2 = noise(pl * 3.7 + 9, 8.3), e = .5 - Math.abs(q); let seam = 0;
+    if (planks) { const j = (u + off) % 1; seam = (e < .018 || j < .0018) ? 1 : 0; }
+    const U1 = u * 2.2 + pl * 13.7, warp = fbm(U1, q * 1.1 + pl * 9, 1e6, 3), c = (q + (o2 - .5) * .7), arch = c * c * (7 + off * 9) + (u + off * 3) * (off > .5 ? 1.6 : -1.3) + warp * 1.9;
+    let g = (arch * 3.4) % 1; if (g < 0) g += 1; const ring = g < .78 ? g / .78 : 1 - (g - .78) / .22;            // 추재에서 짙어졌다 뚝 끊기는 나이테
+    const fine = noise(U1 * 9, v * 260, 1e6), pore = Math.max(0, noise(U1 * 26, v * 620, 1e6) - .72) * 2.4, blot = fbm(U1 * 1.7, v * 6, 1e6, 3) - .45;
+    return { t: Math.min(1, Math.max(0, .10 + ring * ring * .30 + fine * .16 + pore * .30 + off * .24 + blot * .25 + (planks ? 0 : e < .012 ? .20 : 0))), seam, fine: Math.min(1, fine * .5 + pore) };
   };
   const map = once(key, () => bake(1024, (u, v) => { const s = f(u, v); const c = mix(A, B, s.t); return s.seam ? c.map((x) => x * .38) : c; })).clone();
   const bump = once(key + 'b', () => bake(512, (u, v) => { const s = f(u, v); const g = s.seam ? 20 : 170 - s.t * 60 - s.fine * 30; return [g, g, g]; }, false)).clone();
-  map.repeat.set(...rep); bump.repeat.set(...rep); map.needsUpdate = bump.needsUpdate = true;
-  return new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 1.2, roughness: rough });
+  map.wrapS = bump.wrapS = THREE.MirroredRepeatWrapping; map.repeat.set(...rep); bump.repeat.set(...rep); map.needsUpdate = bump.needsUpdate = true;
+  return new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: .7, roughness: rough });
 };
 export const plaster = (col, rep = [1, 1], k = 14) => {
   const A = rgb(col);

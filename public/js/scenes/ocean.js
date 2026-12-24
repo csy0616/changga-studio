@@ -1,20 +1,21 @@
 // 부산 고층 호텔 오션뷰
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { std, M, mesh, box, rbox, cyl, ball, lathe, tube, inst, mug, books, openBook, laptop, curtain, slidingWindow, bulbs, xmasTree } from '../engine/props.js';
 import { wood, plaster, fabric, rnd, reseed, draw } from '../engine/textures.js';
 import { outdoor } from '../engine/materials.js';
-import { makeWater } from '../engine/water.js';
+import { makeSea, bakeShore, foamTexture, sandMaterial } from '../engine/sea.js';
 import { U } from '../engine/glsl.js';
 
-const SEA = -42;
+const SEA = -27;
 export function build({ screenTex }) {
   reseed(11);
   const scene = new THREE.Scene(), room = new THREE.Group(), out = new THREE.Group(); scene.add(room, out);
-  scene.fog = new THREE.FogExp2(0xffffff, .00042);
+  scene.fog = new THREE.FogExp2(0xffffff, .00026);
   const openU = { value: 0 };
 
   // ── 방 ───────────────────────────────
-  const floor = wood('#a98560', '#6d4c33', 9, [1.4, 1.1], .42), wall = plaster('#d9d2c5', [2, 1]), walnut = wood('#7a5236', '#3f2618', 0, [1.2, .5], .38);
+  const floor = wood('#a98560', '#6d4c33', 9, [1.4, 1.1], .42), wall = plaster('#d9d2c5', [2, 1]), walnut = wood('#7a5236', '#3f2618', 0, [1.2, .5], .60);
   box(8.4, .1, 7, floor, 0, -.05, 3.2, room);
   box(8.4, .2, 7, plaster('#e6e1d6', [3, 3], 6), 0, 3.0, 3.25, room);
   box(8.4, .16, .5, std('#cfc8ba', .8), 0, 2.86, .5, room);
@@ -23,8 +24,11 @@ export function build({ screenTex }) {
   const slat = []; for (let i = 0; i < 46; i++) slat.push([-3.97, 1.45, .5 + i * .085, .04, 2.75, .038]);
   inst(new THREE.BoxGeometry(1, 1, 1), walnut, slat, room, true);
   const cove = mesh(new THREE.PlaneGeometry(7.6, .05), new THREE.MeshBasicMaterial({ color: '#ffcf96' }), 0, 2.79, .78, room, false); cove.rotation.x = Math.PI / 2;
-  const frame = std('#2b2a28', .38, .75);
-  const win = slidingWindow({ xs: [-2.66, 0, 2.66], w: 2.7, h: 2.68, y: 1.42, frame, parent: room, moving: [[1, 2.35]] });
+  const frame = std('#34302b', .36, .72);
+  const win = slidingWindow({ xs: [-2.66, 0, 2.66], w: 2.7, h: 2.68, y: 1.42, frame, bar: .052, parent: room, moving: [[1, 2.35]] });
+  // 원목 창턱과 옆 벽 마감
+  rbox(8.1, .035, .34, .01, walnut, 0, .035, .22, room); for (const x of [-4.02, 4.02]) rbox(.04, 2.8, .26, .008, walnut, x, 1.42, .15, room);
+  box(8.1, .11, .16, std('#d8d1c4', .8), 0, 2.80, .26, room);
   box(8.2, .09, .22, std('#3a3936', .4, .6), 0, .03, 0, room);
   // 발코니 난간
   box(8.4, .16, 1.3, plaster('#b9b4aa'), 0, -.12, -.85, room); box(8.2, .035, .05, frame, 0, .98, -1.42, room);
@@ -69,36 +73,26 @@ export function build({ screenTex }) {
   inst(new THREE.ShapeGeometry(ls, 8), std('#fff', .5, 0, { side: THREE.DoubleSide }), lf, room, true); cyl(.012, .018, 1.2, std('#5a4735', 1), -3.2, .85, 1.35, room, 8);
 
   // ── 바깥 ─────────────────────────────
-  const sea = makeWater({ geometry: new THREE.PlaneGeometry(9000, 9000), res: 1024, deep: '#0a4560', shallow: '#2f9aa0', scale: .16, chop: .62, distort: .055, foam: .75, fogK: .00042, hide: [room] });
-  sea.rotation.x = -Math.PI / 2; sea.position.set(0, SEA, -4300); out.add(sea);
-
-  // 백사장: 왼쪽 도시에서 발밑으로 휘어 들어온다
-  const shore = new THREE.CatmullRomCurve3([[-262, -760], [-236, -580], [-198, -430], [-156, -312], [-112, -220], [-60, -148], [20, -100], [220, -66]].map((a) => new THREE.Vector3(a[0], 0, a[1])));
-  const sp = shore.getSpacedPoints(120), sv = [], si = [], fv = [], fu = [];
-  sp.forEach((p, i) => { const q = sp[Math.min(i + 1, 120)], o = sp[Math.max(i - 1, 0)]; const n = new THREE.Vector3(-(q.z - o.z), 0, q.x - o.x).normalize();
-    sv.push(p.x - n.x * 14, SEA - 1.3, p.z - n.z * 14, p.x, SEA + .05, p.z, p.x + n.x * 42, SEA + 2.4, p.z + n.z * 42, p.x + n.x * 260, SEA + 3, p.z + n.z * 260);
-    fv.push(p.x - n.x * 26, SEA + .16, p.z - n.z * 26, p.x + n.x * 9, SEA + .62, p.z + n.z * 9); fu.push(i / 6, 0, i / 6, 1);
-    if (i < 120) { for (let k = 0; k < 3; k++) { const a = i * 4 + k; si.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); } } });
+  const shore = new THREE.CatmullRomCurve3([[-300, -980], [-262, -760], [-232, -560], [-186, -400], [-138, -282], [-92, -190], [-46, -124], [24, -82], [210, -52], [420, -40]].map((a) => new THREE.Vector3(a[0], 0, a[1])));
+  const sp = shore.getSpacedPoints(200), SB = { x0: -640, x1: 460, z0: -1000, z1: 40 }, sdf = bakeShore(sp, SB), foamTex = foamTexture();
+  const wakes = { p: Array.from({ length: 6 }, () => new THREE.Vector4(0, 9999, 1, 0)), v: Array.from({ length: 6 }, () => new THREE.Vector2(1, 0)) };
+  const sea = makeSea({ sdf, box: SB, level: SEA, foamTex, hide: [room], fogK: .00022, wakes }); out.add(sea);
+  // 백사장: 물속으로 완만하게 잠긴다
+  const sv = [], si = [], prof = [[-46, -3.2], [-14, -.9], [0, -.10], [9, .42], [22, 1.1], [44, 2.2], [70, 2.9], [320, 3.4]], PN = prof.length;
+  sp.forEach((p, i) => { const q = sp[Math.min(i + 1, 200)], o = sp[Math.max(i - 1, 0)]; const n = new THREE.Vector3(-(q.z - o.z), 0, q.x - o.x).normalize(); prof.forEach(([w, y]) => sv.push(p.x + n.x * w, SEA + y, p.z + n.z * w)); if (i < 200) for (let k = 0; k < PN - 1; k++) { const a = i * PN + k; si.push(a, a + PN, a + 1, a + 1, a + PN, a + PN + 1); } });
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sv, 3)); sg.setIndex(si); sg.computeVertexNormals();
-  mesh(sg, outdoor(std('#d9c39a', .95, 0, { side: THREE.DoubleSide })), 0, 0, 0, out, false);
-  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fv, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2)); const fi = []; for (let i = 0; i < 120; i++) fi.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); fg.setIndex(fi);
-  const surf = mesh(fg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: U,
-    vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec2 vU;uniform float uTime;uniform vec3 uHor;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-      void main(){float a=0.;for(int k=0;k<3;k++){float o=float(k)*.333;float t=fract(uTime*.055+o);float e=t*1.05+ (n(vec2(vU.x*1.3+o*9.,t*2.))-.5)*.22;float d=e-vU.y;
-        float line=smoothstep(.0,.02,d)*smoothstep(.20+.1*t,.0,d);float lace=smoothstep(.32,.62,n(vec2(vU.x*9.,vU.y*16.-uTime*.3))+.25*line);a+=line*lace*smoothstep(0.,.25,t)*smoothstep(1.,.75,t);}
-        gl_FragColor=vec4(uHor*.85+vec3(.12),clamp(a,0.,1.)*.9);}` }), 0, 0, 0, out, false); surf.renderOrder = 1;
+  mesh(sg, sandMaterial({ sdf, box: SB, foamTex }), 0, 0, 0, out, false);
 
   // 도시: 유리 고층 + 낮은 상가
   const B = new THREE.BoxGeometry(1, 1, 1), hi = [], lo = [], cap = [];
   const at = (t, off) => { const p = shore.getPointAt(t), q = shore.getPointAt(Math.min(1, t + .01)); const n = new THREE.Vector3(-(q.z - p.z), 0, q.x - p.x).normalize(); return [p.x + n.x * off, p.z + n.z * off]; };
   const tone = ['#c4ccd2', '#aeb9c2', '#d6d3cc', '#98a7b3', '#bfc4c3'];
-  for (let i = 0; i < 30; i++) { const [x, z] = at(.02 + rnd() * .55, 62 + rnd() * 170); const w = 17 + rnd() * 14, h = Math.min(75 + rnd() ** 1.4 * 170, 42 + Math.hypot(x, z) * .36); hi.push([x, SEA + h / 2, z, w, h, w * (.7 + rnd() * .5), rnd() * .8, 0, 0, tone[i % 5]]); cap.push([x, SEA + h + 3, z, w * .6, 7, w * .45, 0, 0, 0, '#8d959b']); }
-  for (let i = 0; i < 90; i++) { const [x, z] = at(rnd() * .62, 54 + rnd() * 190); const h = 12 + rnd() * 24; lo.push([x, SEA + h / 2, z, 12 + rnd() * 16, h, 12 + rnd() * 12, rnd() * .8, 0, 0, ['#d8cfc0', '#c9bfb2', '#bfc3c2', '#e2dccf', '#b7a898'][i % 5]]); }
+  for (let i = 0; i < 30; i++) { const [x, z] = at(.10 + rnd() * .50, 84 + rnd() * 170); const w = 17 + rnd() * 14, h = Math.min(75 + rnd() ** 1.4 * 170, 42 + Math.hypot(x, z) * .36); hi.push([x, SEA + h / 2, z, w, h, w * (.7 + rnd() * .5), rnd() * .8, 0, 0, tone[i % 5]]); cap.push([x, SEA + h + 3, z, w * .6, 7, w * .45, 0, 0, 0, '#8d959b']); }
+  for (let i = 0; i < 90; i++) { const [x, z] = at(.08 + rnd() * .58, 72 + rnd() * 190); const h = 12 + rnd() * 24; lo.push([x, SEA + h / 2, z, 12 + rnd() * 16, h, 12 + rnd() * 12, rnd() * .8, 0, 0, ['#d8cfc0', '#c9bfb2', '#bfc3c2', '#e2dccf', '#b7a898'][i % 5]]); }
   inst(B, outdoor(std('#ffffff', .55, .1), { windows: .95, cell: [4.6, 3.6], lit: .34, snow: .9 }), hi, out);
   inst(B, outdoor(std('#ffffff', .8), { windows: 1.0, cell: [4.2, 3.6], lit: .4 }), lo, out); inst(B, outdoor(std('#ffffff', .7)), cap, out);
   // 해변 가로등
-  const pl = []; for (let i = 0; i < 46; i++) { const [x, z] = at(.05 + i / 46 * .75, 46); pl.push([x, SEA + 8, z, .85]); }
+  const pl = []; for (let i = 0; i < 46; i++) { const [x, z] = at(.12 + i / 46 * .62, 56); pl.push([x, SEA + 8, z, .85]); }
   const nightDot = (c, k) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true }); m.userData.base = new THREE.Color(c).multiplyScalar(k); return m; };
   const lampM = nightDot('#ffc98a', 5); inst(new THREE.SphereGeometry(1, 8, 6), lampM, pl, out);
 
@@ -127,11 +121,20 @@ export function build({ screenTex }) {
   const isl = mesh(new THREE.SphereGeometry(1, 24, 12, 0, 6.3, 0, 1.57), outdoor(std('#3f5a4a', 1)), 210, SEA - 1, -760, out, false); isl.scale.set(48, 17, 26);
   const lh = new THREE.Group(); lh.position.set(228, SEA + 13, -757); out.add(lh); cyl(2, 2.8, 15, outdoor(std('#eee', .7)), 0, 7, 0, lh); cyl(1.6, 1.6, 3, std('#b23a30', .6), 0, 16, 0, lh); const beam = ball(1.3, nightDot('#fff0cc', 14), 0, 16, 0, lh, 10);
 
+  // 테트라포드 방파제와 빨간·하얀 등대
+  const tp = []; for (let i = 0; i < 190; i++) { const t = rnd(); tp.push([118 + t * 150, SEA + rnd() * 2.6 - .8, -300 - t * 34 + (rnd() - .5) * 13, 2.1, 2.1, 2.1, rnd() * 6, rnd() * 6, rnd() * 6]); }
+  const legs = []; for (const d of [[0, 1, 0], [.94, -.33, 0], [-.47, -.33, .82], [-.47, -.33, -.82]]) { const g = new THREE.CylinderGeometry(.30, .40, 1.25, 8); g.translate(0, .62, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...d).normalize())); legs.push(g); }
+  inst(mergeGeometries(legs), outdoor(std('#b9b6ac', .9)), tp, out); box(156, 2.4, 6, outdoor(std('#c9c4b8', .9)), 193, SEA + 1.4, -317, out, false).rotation.y = .222;
+  const pair = [['#c8402f', 120, -301], ['#eceae2', 268, -334]].map(([c, x, z]) => { const g = new THREE.Group(); g.position.set(x, SEA + 2.4, z); out.add(g); const m = outdoor(std(c, .55)); cyl(1.35, 1.9, 10, m, 0, 5, 0, g); cyl(2.0, 2.0, .5, m, 0, 10.2, 0, g); cyl(1.0, 1.0, 1.9, std('#26343a', .1), 0, 11.3, 0, g, 16); lathe([[0, 1.3], [1.25, 0], [0, 0]], m, 0, 12.2, 0, g, 20); return ball(.6, nightDot(c === '#eceae2' ? '#7dffb0' : '#ff5a45', 12), 0, 11.3, 0, g, 10); });
+  // 해변 산책로 소나무
+  const pn = []; for (let i = 0; i < 70; i++) { const [x, z] = at(.14 + rnd() * .56, 58 + rnd() * 10); const h = 5 + rnd() * 4; for (let k = 0; k < 4; k++) pn.push([x + (rnd() - .5) * 3, SEA + 3 + h * (.62 + k * .13), z + (rnd() - .5) * 3, 2.6 - k * .35, .9, 2.4 - k * .3, rnd() * 6, 0, 0, ['#3c5a3e', '#4a6a48', '#31503a'][k % 3]]); }
+  inst(new THREE.IcosahedronGeometry(1, 2), outdoor(std('#fff', .95)), pn, out);
+
   // 배
   const sails = []; const sailM = outdoor(std('#f4f1ea', .9, 0, { side: THREE.DoubleSide }), { snow: 0 });
   for (let i = 0; i < 4; i++) { const g = new THREE.Group(); const hl = ball(1, outdoor(std(['#f5f3ee', '#28455a', '#f5f3ee', '#8e3a30'][i], .5), { snow: 0 }), 0, .6, 0, g, 16); hl.scale.set(6.4, 1.2, 1.6); cyl(.12, .16, 14, std('#ddd', .4), 0, 7.6, 0, g, 8);
     for (const [a, b] of [[-5.2, 12.8], [4.6, 11]]) { const s = new THREE.Shape(); s.moveTo(a > 0 ? .4 : -.3, 1.8); s.lineTo(a, 1.9); s.quadraticCurveTo(a * .45, b * .5, a > 0 ? .4 : -.3, b); mesh(new THREE.ShapeGeometry(s, 8), sailM, 0, 0, a > 0 ? .3 : 0, g, false); }
-    const lt = ball(.3, nightDot('#ffe2b0', 9), 0, 14.8, 0, g, 8); g.userData = { x: [-60, 40, 105, 190][i], z: [-250, -330, -215, -400][i], v: [1.6, -1.2, 1.1, -1.8][i], lt }; g.scale.setScalar(1.15); if (g.userData.v < 0) g.rotation.y = Math.PI; out.add(g); sails.push(g); }
+    const lt = ball(.3, nightDot('#ffe2b0', 9), 0, 14.8, 0, g, 8); g.userData = { x: [-60, 40, 105, 190][i], z: [-235, -330, -205, -410][i], v: [1.6, -1.2, 1.1, -1.8][i], lt }; g.scale.setScalar(1.15); if (g.userData.v < 0) g.rotation.y = Math.PI; out.add(g); sails.push(g); }
   const ferry = new THREE.Group(); out.add(ferry); { const hs = new THREE.Shape(); hs.moveTo(-32, 5); hs.lineTo(-29, 0); hs.lineTo(27, 0); hs.lineTo(35, 6); const e = mesh(new THREE.ExtrudeGeometry(hs, { depth: 11, bevelEnabled: false }), outdoor(std('#f0f1ee', .5), { snow: 0 }), 0, 0, -5.5, ferry, false); const dk = outdoor(std('#f4f4f1', .5), { windows: 2.4, cell: [2.6, 3], lit: .85, snow: 0 }); box(48, 4, 10, dk, -3, 7.4, 0, ferry, false); box(38, 3.4, 9, dk, -5, 11, 0, ferry, false); box(9, 3, 8, dk, 10, 14, 0, ferry, false); cyl(1.8, 2.2, 6, std('#2e5b78', .5), -12, 15, 0, ferry); }
 
   // 갈매기: 날개를 따로 접었다 편다
@@ -144,11 +147,12 @@ export function build({ screenTex }) {
   bulbs(xmas, [[-3.9, 2.72, .16], [-2.6, 2.60, .16], [-1.3, 2.72, .16], [0, 2.60, .16], [1.3, 2.72, .16], [2.6, 2.60, .16], [3.9, 2.72, .16]], 64, ['#ffb75e', '#ffd9a0', '#ff8f6b', '#ffcf7a'], .011, .13);
   for (const [x, z, c, s] of [[1.62, .98, '#8f2f2b', .22], [2.42, 1.02, '#2f5745', .18], [1.82, 1.12, '#d8c7a4', .13]]) { rbox(s * 1.2, s * .8, s, .006, std(c, .75), x, s * .4, z, xmas); box(s * 1.215, s * .815, s * .13, std('#e8d5a0', .5), x, s * .4, z, xmas); }
 
-  const glowMats = [lampM, beam.material, ...sails.map((s) => s.userData.lt.material)];
+  const glowMats = [lampM, beam.material, ...pair.map((p) => p.material), ...sails.map((s) => s.userData.lt.material)];
   return {
     id: 'ocean', scene, room, xmas, win, sea,
     cam: { pos: [0, 1.42, 3.28], look: [.05, 1.24, 0], fov: 47, range: [.55, .20] },
     fairy: { home: [.70, T, 1.60], fly: [.85, 1.40, 1.15], s: 1 },
+    cine: { dur: 36, pos: [[0, 1.42, 3.28], [0, 1.5, .5], [0, 1.6, -4], [-6, -6, -34], [-34, -22.5, -92], [-52, -23.6, -150], [-20, -20, -230], [40, -8, -330], [90, 14, -380]], look: [[0, 1.2, -20], [0, 0, -60], [-10, -14, -90], [-50, -26, -130], [-80, -24, -210], [-30, -20, -330], [40, -4, -520], [60, 18, -640], [40, 22, -900]] },
     precip: { min: new THREE.Vector3(-13, -7, -26), max: new THREE.Vector3(13, 8, -.35) }, shadow: 5.2, env: .34, center: [0, 1, 1.6],
     update(dt, t, e, st) {
       openU.value = st.open;
@@ -156,8 +160,8 @@ export function build({ screenTex }) {
       cl.material.emissiveIntensity = .05 + .25 * e.amb * (1 - e.night);
       for (const m of glowMats) { m.color.copy(m.userData.base).multiplyScalar(.12 + e.night); m.opacity = .25 + .75 * e.night; }
       beam.material.color.multiplyScalar(.15 + Math.pow(Math.max(0, Math.sin(t * 1.1)), 12) * 1.6);
-      for (const g of sails) { const u = g.userData; const x = ((u.x + t * u.v + 400) % 800 + 800) % 800 - 400; g.position.set(x, SEA + .3 + Math.sin(t * .8 + u.x) * .35, u.z); g.rotation.z = Math.sin(t * .6 + u.x) * .05; }
-      ferry.position.set(((t * 5 + 700) % 1500) - 750, SEA + .3, -640);
+      for (const [i, g] of sails.entries()) { const u = g.userData; const x = ((u.x + t * u.v + 400) % 800 + 800) % 800 - 400; g.position.set(x, SEA + .3 + Math.sin(t * .8 + u.x) * .35, u.z); g.rotation.z = Math.sin(t * .6 + u.x) * .05; wakes.p[i].set(x, u.z, 3.4, 5); wakes.v[i].set(Math.sign(u.v), 0); }
+      ferry.position.set(((t * 5 + 700) % 1500) - 750, SEA + .3, -640); wakes.p[4].set(ferry.position.x, -640, 11, 28); wakes.v[4].set(1, 0);
       for (const g of gulls) { const u = g.userData, a = t * u.sp + u.ph; g.visible = e.night < .7 && U.uRain.value < .5; g.position.set(Math.cos(a) * u.r, u.y + Math.sin(a * 2.3) * 1.1, u.cz + Math.sin(a) * u.r * .7); g.rotation.set(0, -a + (u.sp > 0 ? Math.PI : 0), u.sp > 0 ? .35 : -.35); const f = Math.sin(t * 6 + u.ph) * Math.max(0, Math.sin(t * .7 + u.ph)) * .65 + .12; u.R.rotation.z = f; u.L.rotation.z = -f; }
     },
   };
