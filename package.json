@@ -1,0 +1,26 @@
+{
+  "name": "changga-studio",
+  "version": "1.0.0",
+  "description": "창문만 열면 내가 원하는 곳이 되는 3D 스터디 작업실",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node --watch app.js",
+    "build:demo": "node scripts/build-demo.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "bootstrap": "^5.3.9",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "mysql2": "^3.27.0",
+    "three": "0.187.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

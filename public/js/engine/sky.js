@@ -1,0 +1,124 @@
+// 시간대별 하늘과 빛. hour(0~24)를 연속값으로 받아 키프레임 사이를 보간한다.
+import * as THREE from 'three';
+import { U, NOISE } from './glsl.js';
+
+const C = (h) => new THREE.Color(h);
+// t, 해 고도(도), 해 방위(창 정면 기준), 천정색, 지평선색, 직사광색, 직사광 세기, 주변광 세기, 노을 번짐, 밤 정도, 조명 켜짐
+const KEYS = [
+  [0,    -40,  40, '#040817', '#101a36', '#8fa9e0', .55, .20, 0,   1,   1],
+  [5,    -14, -60, '#0a1330', '#2a3560', '#8fa9e0', .35, .22, .1,  .9,  .9],
+  [6.6,    3, -48, '#49669c', '#f3b7a0', '#ffb48a', 1.6, .50, .8,  .25, .5],
+  [8.5,   24, -46, '#3b7cc2', '#cfe2ec', '#fff0dc', 3.4, .85, .25, 0,   .05],
+  [13,    46, -40, '#2a70bf', '#b9d8ea', '#fff8ec', 4.2, 1.0, .12, 0,   0],
+  [16,    25,  -22, '#3676b8', '#c4dae4', '#ffe6c0', 3.4, .92, .22, 0,   .05],
+  [17.6,   8,  13, '#4a639c', '#ffb06a', '#ffa55c', 3.3, .70, 1.0, .05, .35],
+  [18.4,   2,  15, '#374a86', '#ff8a5c', '#ff7a40', 1.9, .52, 1.1, .3,  .7],
+  [19.1,  -5,  17, '#1b2c61', '#b56a86', '#c07a9a', .30, .38, .6,  .65, .95],
+  [20,   -13,  20, '#0a1433', '#2c3a66', '#8fa9e0', .35, .25, .12, .92, 1],
+  [21.5, -25,  25, '#050a1d', '#141f3e', '#8fa9e0', .55, .20, 0,   1,   1],
+  [24,   -40,  40, '#040817', '#101a36', '#8fa9e0', .55, .20, 0,   1,   1],
+].map((k) => k.map((v) => (typeof v === 'string' ? C(v) : v)));
+
+export const env = {
+  hour: 13, sunInt: 1, amb: 1, lamp: 0, night: 0,
+  lightCol: new THREE.Color(), ambCol: new THREE.Color(), lightDir: new THREE.Vector3(),
+};
+const dirOf = (elev, az, out) => {
+  const e = THREE.MathUtils.degToRad(elev), a = THREE.MathUtils.degToRad(az);
+  return out.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
+};
+const grey = new THREE.Color(), tmp = new THREE.Color();
+
+export function setSky(hour, over) {
+  hour = ((hour % 24) + 24) % 24;
+  let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= hour) i++;
+  const a = KEYS[i], b = KEYS[i + 1];
+  let f = (hour - a[0]) / (b[0] - a[0]); f = f * f * (3 - 2 * f);
+  const n = (j) => a[j] + (b[j] - a[j]) * f;
+  const elev = n(1);
+  dirOf(elev, n(2), U.uSunDir.value);
+  U.uTop.value.copy(a[3]).lerp(b[3], f);
+  U.uHor.value.copy(a[4]).lerp(b[4], f);
+  U.uSunCol.value.copy(a[5]).lerp(b[5], f);
+  // 흐릴수록 하늘색을 회색으로 눌러 준다
+  const lum = tmp.copy(U.uTop.value).lerp(U.uHor.value, .6); const g = lum.r * .3 + lum.g * .5 + lum.b * .2;
+  grey.setRGB(g * .82, g * .9, g * 1.02);
+  U.uTop.value.lerp(tmp.copy(grey).multiplyScalar(.72), over * .82);
+  U.uHor.value.lerp(tmp.copy(grey).multiplyScalar(1.02), over * .72);
+  U.uGlow.value = n(8) * (1 - over * .75);
+  U.uNight.value = env.night = n(9);
+  U.uOver.value = over;
+  env.hour = hour;
+  env.amb = n(7) * (1 - over * .12);
+  env.lamp = Math.min(1, n(10) + over * .45);
+  env.sunInt = n(6) * (1 - over * .88);
+  env.lightCol.copy(U.uSunCol.value);
+  // 해가 지면 같은 조명을 달빛으로 넘긴다. 바뀌는 순간은 세기를 0으로 낮춰 튀지 않게 한다.
+  const sunUp = THREE.MathUtils.smoothstep(elev, -4, 0), moonUp = THREE.MathUtils.smoothstep(-elev, 6, 13);
+  env.sunInt *= Math.max(sunUp, moonUp);
+  env.lightDir.copy(elev > -5 ? U.uSunDir.value : U.uMoonDir.value);
+  env.lightDir.y = Math.max(env.lightDir.y, .07); env.lightDir.normalize();
+  U.uLightDir.value.copy(env.lightDir);
+  env.ambCol.copy(U.uTop.value).lerp(U.uHor.value, .55);
+  const m = Math.max(env.ambCol.r, env.ambCol.g, env.ambCol.b) || 1; env.ambCol.multiplyScalar(1 / m);
+  U.uFogCol.value.copy(U.uHor.value).lerp(U.uTop.value, .12);
+}
+
+export function makeSky() {
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: U,
+    vertexShader: `varying vec3 vD;void main(){vD=(modelMatrix*vec4(position,0.)).xyz;
+      vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(vD,1.);gl_Position=p.xyww;}`,
+    fragmentShader: `
+      varying vec3 vD;uniform vec3 uTop,uHor,uSunCol,uSunDir,uMoonDir;
+      uniform float uTime,uGlow,uNight,uCloud,uOver,uDisc,uRainbow;${NOISE}
+      vec3 hue(float h){return clamp(abs(fract(h+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);}
+      void main(){
+        vec3 d=normalize(vD);float y=max(d.y,0.);
+        vec3 c=mix(uHor,uTop,pow(y,.48));
+        float sd=max(dot(d,uSunDir),0.);
+        // 노을은 해 주변의 지평선을 따라 넓게 번진다
+        vec3 fl=normalize(vec3(d.x,d.y*2.6,d.z)),fs=normalize(vec3(uSunDir.x,uSunDir.y*2.6,uSunDir.z));
+        float w=max(dot(fl,fs),0.);
+        c+=uSunCol*uGlow*(pow(w,5.)*.30+pow(sd,40.)*.45+pow(sd,300.)*.9);
+        float low=1.-smoothstep(-.12,-.02,uSunDir.y);
+        // 별
+        if(uNight>.05){
+          vec2 sp=vec2(atan(d.x,-d.z)*2.2,d.y*3.)*46.;vec2 id=floor(sp);vec2 r=h22(id);
+          float st=step(.935,h21(id+3.7))*smoothstep(.075,.0,length(fract(sp)-.2-.6*r));
+          st*=.55+.45*sin(uTime*(1.+3.*r.x)+r.y*40.);
+          c+=vec3(.8,.88,1.)*st*1.5*uNight*uNight*smoothstep(.03,.3,d.y)*(1.-uOver);
+          float md=dot(d,uMoonDir);float disc=smoothstep(.99965,.99975,md);
+          vec2 mu=(d-uMoonDir*md).xy*90.;
+          c+=low*(1.-uOver*.9)*(vec3(1.,.96,.86)*disc*(1.5-.7*fbm(mu+4.))*uDisc*1.6+vec3(.35,.45,.7)*(pow(max(md,0.),600.)*.35+pow(max(md,0.),24.)*.05));
+        }
+        // 해
+        c+=uSunCol*smoothstep(.99955,.9998,sd)*22.*uDisc*(1.-uOver)*step(-.02,uSunDir.y);
+        // 구름: 하늘을 평면에 투영한 fbm, 해 쪽 밀도 차이로 테두리 빛을 만든다
+        if(d.y>.0){
+          vec2 q=d.xz/(d.y+.11)*1.15+vec2(uTime*.006,uTime*.0022);
+          float cov=mix(.60-uCloud*.32,.18,uOver);
+          float n1=fbm(q*vec2(1.,1.5)+fbm(q*.7)*1.2);
+          float den=smoothstep(cov,cov+.34,n1);
+          float n2=fbm((q+normalize(uSunDir.xz+1e-4)*.16)*vec2(1.,1.5)+fbm(q*.7)*1.2);
+          float lit=clamp((n1-n2)*3.2+.55,0.,1.3);
+          vec3 lightc=mix(uHor*1.05+uSunCol*(.10+uGlow*.38),vec3(1.0),(1.-uNight)*(1.-clamp(uGlow,0.,1.))*.72);
+          vec3 shade=mix(uTop,uHor,.45)*mix(.95,.7,uGlow*.6);
+          vec3 cc=mix(shade,lightc,lit);cc=mix(cc,mix(uTop,uHor,.5)*(.75+.5*n1),uOver*.9);
+          cc=mix(cc,mix(uTop,uHor,.7)*1.25,uNight);
+          c=mix(c,cc,den*smoothstep(.015,.17,d.y)*mix(.82,.95,uOver));
+        }
+        if(uRainbow>.01){
+          vec3 rc=normalize(vec3(-.42,-.36,-.83));float a=degrees(acos(clamp(dot(d,rc),-1.,1.)));
+          float k=(a-39.5)/3.6;float band=smoothstep(0.,.2,k)*smoothstep(1.,.8,k);
+          float k2=(a-50.)/5.;float b2=smoothstep(0.,.3,k2)*smoothstep(1.,.7,k2);
+          vec3 col=hue(.76*(1.-k))*band*.42+hue(.76*k2)*b2*.09+vec3(.05)*smoothstep(39.5,34.,a);
+          c+=col*uRainbow*(1.-uNight)*smoothstep(-.01,.12,d.y);
+        }
+        gl_FragColor=vec4(c,1.);
+      }`,
+  });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat);
+  m.frustumCulled = false; m.renderOrder = -10;
+  return m;
+}

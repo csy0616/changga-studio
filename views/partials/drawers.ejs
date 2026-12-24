@@ -1,0 +1,6 @@
+<% const D = [['calendar','캘린더'],['todo','오늘 할 일'],['dump','생각 덤프']]; D.forEach(([id,name]) => { %>
+<aside class="offcanvas offcanvas-end drawer" id="<%= id %>" tabindex="-1" aria-labelledby="<%= id %>T" data-bs-backdrop="false" data-bs-scroll="true">
+  <header class="offcanvas-header"><h2 id="<%= id %>T"><%= name %></h2><button type="button" class="close" data-bs-dismiss="offcanvas" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="offcanvas-body"></div>
+</aside>
+<% }) %>

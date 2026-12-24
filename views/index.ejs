@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>창가 작업실</title>
+<meta name="claude:search" content="실시간 3D 풍경 앞에서 공부하는 스터디 윗미 작업실. 부산 오션뷰, 한남동 카페, 노천탕을 고르고 시간과 날씨를 바꾸며 뽀모도로 타이머, 투두, 브레인 덤프, 캘린더, 사운드 믹서를 쓴다. 3D study with me room, focus timer, ambient scenery.">
+<%- include('partials/head') %>
+</head>
+<body data-glass="clear" class="intro">
+<canvas id="view" aria-label="3D 작업실 풍경. 드래그하면 둘러볼 수 있습니다."></canvas>
+<div id="fade" aria-hidden="true"></div>
+<div id="nogl" hidden><p>이 브라우저에서는 3D 화면을 켤 수 없어요. 크롬, 엣지, 사파리 최신 버전에서 하드웨어 가속을 켜고 다시 열어 주세요.</p></div>
+
+<main id="hello">
+  <h1>창문만 열면,<br>여기가 내 작업실</h1>
+  <fieldset id="pick"><legend class="visually-hidden">장소 고르기</legend></fieldset>
+  <button id="enter" type="button">창문 열기</button>
+  <p>창문을 열면 바깥 소리가 함께 들려요.</p>
+</main>
+
+<div id="ui">
+  <section id="place" aria-label="장소와 풍경 설정">
+    <div class="bar">
+      <button id="placeBtn" type="button" aria-expanded="false" aria-controls="placePanel"><span id="placeName"></span><small id="placeSub"></small></button>
+      <button id="winBtn" type="button" aria-pressed="false">창문 열기</button>
+    </div>
+    <div id="placePanel" class="sheet" hidden></div>
+  </section>
+
+  <nav id="tools" aria-label="공부 도구"><%- include('partials/tools') %></nav>
+
+  <section id="dock" aria-label="집중 타이머">
+    <button id="go" type="button">시작</button>
+    <div id="sky">
+      <svg viewBox="0 0 320 64" aria-hidden="true"><path id="arcBg" d="M10 56 Q160 -46 310 56"/><path id="arcFg" d="M10 56 Q160 -46 310 56" pathLength="100"/><line x1="0" y1="56" x2="320" y2="56"/><circle id="sun" cx="10" cy="56" r="7"/></svg>
+      <button id="clock" type="button" aria-label="남은 시간. 누르면 숫자를 숨기거나 보여 줍니다."><b id="time">25:00</b><span id="phase"></span></button>
+    </div>
+    <div id="modes" role="group" aria-label="집중 시간"></div>
+    <button id="reset" type="button" class="icon" aria-label="타이머 처음으로"><svg viewBox="0 0 24 24"><path d="M5 5v5h5M5.6 10A7.5 7.5 0 1 1 4.5 14"/></svg></button>
+    <button id="mixBtn" type="button" class="icon" aria-expanded="false" aria-controls="mixer" aria-label="사운드 믹서"><svg viewBox="0 0 24 24"><path d="M6 4v6M6 14v6M12 4v2M12 10v10M18 4v9M18 17v3"/><circle cx="6" cy="12" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="18" cy="15" r="2"/></svg></button>
+    <div id="mixer" class="sheet" hidden></div>
+  </section>
+
+  <button id="fairy" type="button" aria-label="요정과 이야기하기"></button>
+  <div id="bubble" role="status" aria-live="polite" hidden><p></p><div></div></div>
+</div>
+<button id="showUi" type="button" hidden>화면 도구 보이기</button>
+
+<%- include('partials/drawers') %>
+<%- include('partials/scripts') %>
+</body>
+</html>
