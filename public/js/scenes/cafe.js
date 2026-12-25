@@ -1,10 +1,13 @@
 // 한남동 골목이 내려다보이는 2층 카페
 import * as THREE from 'three';
-import { std, M, mesh, box, rbox, cyl, ball, lathe, tube, inst, mug, books, openBook, laptop, slidingWindow, bulbs, xmasTree } from '../engine/props.js';
+import { std, M, mesh, box, rbox, cyl, ball, lathe, tube, inst, mug, books, openBook, laptop, slidingWindow, bulbs } from '../engine/props.js';
+import { xmasTree } from '../engine/yule.js';
 import { wood, plaster, fabric, brick, draw, rnd, reseed } from '../engine/textures.js';
 import { outdoor } from '../engine/materials.js';
 import { granite } from '../engine/garden.js';
 import { makeBag, shop, makeCar, lushTree, bicycle, planter, terrace, umbrellaGeo } from '../engine/street.js';
+import { setFood } from '../engine/bake.js';
+import { latteSet } from '../engine/latte.js';
 import { makePeople, POSE, outfit } from '../engine/people.js';
 import { makeSteam } from '../engine/weather.js';
 import { U } from '../engine/glsl.js';
@@ -32,13 +35,13 @@ export function build({ screenTex }) {
   for (const x of [-3, 0, 3]) box(.05, .75, .5, black, x, .37, 1.55, room);
   laptop(room, -.40, T, 1.50, .28, screenTex, 1.02); openBook(room, .13, T, 1.72, -.12, .96);
   // 라떼
-  const sau = lathe([[0, 0], [.05, 0], [.078, .012], [.08, .016], [.05, .006], [0, .005]], M.ceramic, .45, T, 1.47, room); const latte = mug('#e9e2d4', room, .45, T + .006, 1.47, .98);
-  const art = draw(256, 256, (c) => { c.fillStyle = '#8a5a34'; c.fillRect(0, 0, 256, 256); const g = c.createRadialGradient(128, 128, 60, 128, 128, 128); g.addColorStop(0, '#a06a3e'); g.addColorStop(1, '#5d3820'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); c.strokeStyle = '#f3e6d0'; c.lineCap = 'round'; for (let i = 0; i < 6; i++) { c.lineWidth = 11 - i; c.beginPath(); c.moveTo(128 - 62 + i * 7, 104 + i * 15 - 22); c.quadraticCurveTo(128, 186 + i * 9 - 46, 128 + 62 - i * 7, 104 + i * 15 - 22); c.stroke(); } c.fillStyle = '#f3e6d0'; c.beginPath(); c.ellipse(128, 70, 24, 18, 0, 0, 7); c.fill(); });
-  latte.children[2].material = new THREE.MeshStandardMaterial({ map: art, roughness: .35 });
-  // 크루아상
-  const pl = lathe([[0, 0], [.07, 0], [.105, .012], [.107, .016], [.07, .006], [0, .005]], std('#51606a', .35), -.95, T, 1.62, room);
-  for (let i = -4; i <= 4; i++) { const r = .031 * (1 - Math.abs(i) * .15), a = i * .30; const s = ball(r, std(['#c98a45', '#b87535'][Math.abs(i) % 2], .5), -.95 + Math.sin(a) * .062, T + .008 + r * .85, 1.66 - Math.cos(a) * .062, room, 16); s.scale.set(.72, .95, 1.15); s.rotation.y = -a; }
-  books(room, -1.52, T, 1.55, .3, [['#30443d', .03, .24, .18], ['#c9713f', .022, .22, .16], ['#e5dcc8', .024, .2, .15]]);
+  latteSet(room, .45, T + .001, 1.47, -.55).add(makeSteam({ count: 8, area: [.028, .028], height: .20, size: .07, speed: .2, alpha: .16, origin: [0, .066, 0] }));
+  // 딸기 조각 케이크
+  setFood(room, 'cake', ['plate', 's0'], 1.10, T + .001, 1.42, { ry: -.55 });
+  // 옆자리 손님이 잠깐 비운 자리: 책 몇 권, 커피, 크루아상이 스툴 앞에 한 세트로 놓여 있다
+  const pl = lathe([[0, 0], [.07, 0], [.105, .012], [.107, .016], [.07, .006], [0, .005]], std('#51606a', .35), -1.74, T, 1.64, room);
+  for (let i = -4; i <= 4; i++) { const r = .031 * (1 - Math.abs(i) * .15), a = i * .30; const s = ball(r, std(['#c98a45', '#b87535'][Math.abs(i) % 2], .5), -1.74 + Math.sin(a) * .062, T + .008 + r * .85, 1.68 - Math.cos(a) * .062, room, 16); s.scale.set(.72, .95, 1.15); s.rotation.y = -a; }
+  lathe([[0, 0], [.05, 0], [.078, .012], [.08, .016], [.05, .006], [0, .005]], M.ceramic, -1.80, T, 1.40, room); mug('#cfd8d3', room, -1.80, T + .006, 1.40, .92); books(room, -2.10, T, 1.55, .22, [['#30443d', .03, .24, .18], ['#c9713f', .022, .22, .16], ['#e5dcc8', .024, .2, .15]]);
   // 스툴
   for (const x of [-1.9, 1.75, 2.7]) { const g = new THREE.Group(); g.position.set(x, 0, 2.25); room.add(g); cyl(.17, .165, .045, oak, 0, .60, 0, g); for (let i = 0; i < 4; i++) { const a = i * 1.57 + .78; const l = cyl(.011, .011, .6, black, Math.cos(a) * .15, .3, Math.sin(a) * .15, g, 8); l.rotation.set(Math.sin(a) * .14, 0, -Math.cos(a) * .14); } mesh(new THREE.TorusGeometry(.155, .007, 8, 32), black, 0, .2, 0, g).rotation.x = Math.PI / 2; }
   // 펜던트 조명
@@ -107,10 +110,15 @@ export function build({ screenTex }) {
   // 행인: 걸음, 노천 자리의 손님. 비가 오면 우산을 편다
   const UC = ['#c8463a', '#e2c055', '#4a7a8a', '#efe8da', '#2f3a4a', '#8fae8a', '#d98fa0'], W = [...Array(12)].map((_, i) => ({ d: i % 2 ? 1 : -1, z: i < 9 ? -12.75 - (i % 4) * .27 : -1.7 - (i % 2) * .3, o: i * 4.7, v: .92 + (i % 4) * .11, s: .94 + rnd() * .11, ph: rnd() * 6, w: 1 })), Q = seats.flatMap(([x, z, r], i) => [-1, 1].filter((s) => i || s > 0 || 1).map((s) => ({ x: x + Math.cos(r) * s * .60, z: z - Math.sin(r) * s * .60, a: r - s * Math.PI / 2, ph: rnd() * 6, s: .97, q: s })));
   const PP = [...W, ...Q, { k: 1, x: -8.6, z: -17.6, a: .1, y: .06 }, { k: 1, x: 10.4, z: -18.2, a: -.2, y: .06 }, { k: 1, x: -3.4, z: -17.1, a: 2.4, y: .06 }, { k: 1, x: 15.2, z: -17.4, a: .3, y: .06 }].map((p) => ({ ph: 1, s: 1, ...p })), folk = makePeople(PP.map((p, i) => ({ ...outfit(i % 5 === 3 ? 'casual' : 'winter', rnd), s: p.s })), out, { q: .46 }), ug = umbrellaGeo(), um = inst(ug, outdoor(std('#fff', .6, 0, { side: THREE.DoubleSide }), { snow: .4 }), W.map((_, i) => [0, -90, 0, .60, .60, .60, 0, 0, 0, UC[i % 7]]), out, true), us = inst(new THREE.CylinderGeometry(.008, .008, 1, 6), black, W.map(() => [0, -90, 0]), out), o3 = new THREE.Object3D();
-  const people = (t) => { const rain = U.uRain.value > .25 || U.uSnow.value > .5; PP.forEach((p, i) => { if (p.w) { const x = (((t * p.v + p.o) % 48) - 24) * p.d, f = t * 4.7 * p.v + p.ph; folk.set(i, x, Y0, p.z, p.d * Math.PI / 2, POSE.walk(f, p.v, { phone: i % 6 === 2 && !rain, umb: rain }), { dy: POSE.bob(f) }); const Y = rain ? Y0 + 1.80 * p.s + Math.sin(f * 2) * .012 : -90; o3.position.set(x + p.d * .12, Y + .16, p.z + p.d * .10); o3.rotation.set(0, i, .05); o3.scale.setScalar(.60); o3.updateMatrix(); um.setMatrixAt(i, o3.matrix); o3.position.y = Y - .22; o3.scale.set(1, .72, 1); o3.updateMatrix(); us.setMatrixAt(i, o3.matrix); } else if (p.q) { if (rain) folk.hide(i); else folk.set(i, p.x, Y0, p.z, p.a, POSE.chair(t, p.ph, { sip: i % 2, cross: i % 3 === 0 }), { dy: -.40 }); } else folk.set(i, p.x, Y0 + p.y, p.z, p.a, POSE.stand(t, p.ph + i, { look: i % 2, bow: 1 })); }); folk.done(); um.instanceMatrix.needsUpdate = us.instanceMatrix.needsUpdate = true; };
-  bag.flush();
+  const people = (t) => { const rain = U.uRain.value > .25 || U.uSnow.value > .5; PP.forEach((p, i) => { if (p.w) { const x = (((t * p.v + p.o) % 48) - 24) * p.d, f = t * p.v * POSE.rate(p.v, 0, p.s) + p.ph; folk.set(i, x, Y0, p.z, p.d * Math.PI / 2, POSE.walk(f, p.v, { phone: i % 6 === 2 && !rain, umb: rain }), { dy: POSE.bob(f) }); const Y = rain ? Y0 + 1.80 * p.s + Math.sin(f * 2) * .012 : -90; o3.position.set(x + p.d * .12, Y + .16, p.z + p.d * .10); o3.rotation.set(0, i, .05); o3.scale.setScalar(.60); o3.updateMatrix(); um.setMatrixAt(i, o3.matrix); o3.position.y = Y - .22; o3.scale.set(1, .72, 1); o3.updateMatrix(); us.setMatrixAt(i, o3.matrix); } else if (p.q) { if (rain) folk.hide(i); else folk.set(i, p.x, Y0, p.z, p.a, POSE.chair(t, p.ph, { sip: i % 2, cross: i % 3 === 0 }), { dy: -.40 }); } else folk.set(i, p.x, Y0 + p.y, p.z, p.a, POSE.stand(t, p.ph + i, { look: i % 2, bow: 1 })); }); folk.done(); um.instanceMatrix.needsUpdate = us.instanceMatrix.needsUpdate = true; };
+  um.userData.folk = us.userData.folk = true; bag.flush();
 
   // ── 크리스마스 ───────────────────────
+  // 돌아보면: 카페 안쪽. 긴 벤치와 둥근 탁자, 원두 선반, 포스터, 늘어뜨린 등
+  { const bz = 6.7, sg = plaster('#c9b79d', [3, 1.4]), gr = std('#33443c', .75), lt2 = new THREE.MeshBasicMaterial({ color: '#ffdca6' }); box(8, 3.2, .16, sg, 0, 1.5, bz, room); box(7.6, 1.12, .05, gr, 0, .56, bz - .10, room); box(7.6, .05, .09, oak, 0, 1.14, bz - .11, room); for (let i = 0; i < 26; i++) box(.018, 1.08, .02, std('#2b3a33', .75), -3.7 + i * .296, .56, bz - .13, room);
+    rbox(6.0, .13, .52, .05, fabric('#8a5a3c', [12, 2]), .6, .44, bz - .42, room); box(6.0, .38, .46, oak, .6, .19, bz - .40, room); rbox(6.0, .42, .12, .05, fabric('#8a5a3c', [12, 2]), .6, .78, bz - .20, room); for (const x of [-1.3, .7, 2.7]) { cyl(.30, .30, .03, oak, x, .74, bz - 1.02, room, 40); cyl(.025, .025, .70, black, x, .38, bz - 1.02, room, 14); cyl(.19, .20, .02, black, x, .02, bz - 1.02, room, 28); mug('#efe6d8', room, x + .08, .755, bz - 1.05, .95); cyl(.16, .16, .05, oak, x, .46, bz - 1.72, room, 28); for (let k = 0; k < 3; k++) { const a = k * 2.094, l = cyl(.012, .010, .46, black, x + Math.cos(a) * .12, .23, bz - 1.72 + Math.sin(a) * .12, room, 8); l.rotation.set(Math.sin(a) * .12, 0, -Math.cos(a) * .12); }
+      cyl(.004, .004, .95, black, x, 2.50, bz - 1.02, room, 6); lathe([[.02, .12], [.055, .09], [.15, 0]], new THREE.MeshStandardMaterial({ color: '#2d3d36', roughness: .5, side: THREE.DoubleSide }), x, 1.92, bz - 1.02, room, 36); ball(.042, lt2, x, 1.94, bz - 1.02, room, 16).castShadow = false; }
+    [['#e8dfcb', '#c4553c', 'SLOW MORNING'], ['#2f4a45', '#f0d9a6', 'HANNAM ROASTERS'], ['#efc7a8', '#2b3d52', 'NO RUSH']].forEach(([a, b, w], i) => { const x = -2.0 + i * 1.3, m = mesh(new THREE.PlaneGeometry(.72, .96), new THREE.MeshStandardMaterial({ map: draw(384, 512, (c) => { c.fillStyle = a; c.fillRect(0, 0, 384, 512); c.fillStyle = b; if (i === 0) { c.beginPath(); c.ellipse(192, 230, 100, 130, .5, 0, 7); c.fill(); c.strokeStyle = a; c.lineWidth = 9; c.beginPath(); c.moveTo(125, 118); c.bezierCurveTo(230, 190, 150, 280, 262, 340); c.stroke(); } else if (i === 1) { for (let k = 0; k < 7; k++) { c.beginPath(); c.arc(192, 290, 150 - k * 22, Math.PI, 0); c.lineWidth = 8; c.strokeStyle = b; c.stroke(); } } else { c.beginPath(); c.arc(192, 220, 92, 0, 7); c.fill(); c.fillRect(60, 340, 264, 12); } c.fillStyle = b; c.font = '700 30px Georgia'; c.textAlign = 'center'; c.fillText(w, 192, 466); }), roughness: .85 }), x, 1.92, bz - .105, room, false); m.rotation.y = Math.PI; rbox(.78, 1.02, .02, .005, oak, x, 1.92, bz - .09, room); }); }
   const xmas = new THREE.Group(); scene.add(xmas); xmasTree(xmas, 2.42, 0, .62, 1.02);
   bulbs(xmas, [[-3.7, 2.64, .1], [-1.85, 2.56, .1], [0, 2.64, .1], [1.85, 2.56, .1], [3.7, 2.64, .1]], 54, ['#ffc27a', '#ff9d6e', '#ffe0ae'], .011, .15);
   const wr = []; for (let i = 0; i < 420; i++) { const a = rnd() * 6.283, r = .19 + (rnd() - .5) * .08; wr.push([-1.84 + Math.cos(a) * r, 1.98 + Math.sin(a) * r, .10 + (rnd() - .3) * .06, .009, .08, .009, 0, rnd() - .5, a + (rnd() - .5) * 1.6, ['#2c5a3c', '#1f452f', '#3b6c47'][i % 3]]); } inst(new THREE.ConeGeometry(1, 1, 4), std('#fff', .9), wr, xmas, true); for (let i = 0; i < 9; i++) ball(.017, std('#b3332c', .3), -1.84 + Math.cos(i * .7) * .19, 1.98 + Math.sin(i * .7) * .19, .15, xmas, 12);
@@ -118,6 +126,7 @@ export function build({ screenTex }) {
 
   return {
     id: 'cafe', scene, room, xmas, win,
+    walk: { n: '창가에서 쉬기', at: '창가 바 자리', path: [[0, 1.46, 3.18], [-.95, 1.5, 2.7], [-1.1, 1.45, 1.6], [-.5, 1.32, 1.0], [-.1, 1.26, .86]], look: [[.12, 1.22, -2], [-.8, 1.2, -4], [-.6, 1.1, -6], [0, .6, -9], [0, .35, -12]], dur: 5.5 },
     cam: { pos: [0, 1.46, 3.18], look: [.12, 1.22, 0], fov: 48, range: [.5, .18] },
     fairy: { home: [.72, T, 1.66], fly: [.9, 1.40, 1.2], s: 1 },
     cine: { dur: 28, pos: [[0, 1.46, 3.18], [0, 1.5, .5], [0, 1.3, -3], [-3, .6, -7.4], [1, .9, -10], [3.6, 2.2, -14.5], [3.7, 4.8, -24], [4, 9, -34]], look: [[0, 1.3, -20], [0, .6, -20], [-4, -.4, -14], [-7, .2, -15], [4, 1.2, -20], [4, 4.5, -32], [18, 16, -120], [40, 44, -300]] },

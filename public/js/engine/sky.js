@@ -8,9 +8,9 @@ const KEYS = [
   [0,    -40,  40, '#040817', '#101a36', '#8fa9e0', .55, .20, 0,   1,   1],
   [5,    -14, -60, '#0a1330', '#2a3560', '#8fa9e0', .35, .22, .1,  .9,  .9],
   [6.6,    3, -48, '#49669c', '#f3b7a0', '#ffb48a', 1.6, .50, .8,  .25, .5],
-  [8.5,   24, -46, '#3b7cc2', '#cfe2ec', '#fff0dc', 3.4, .85, .25, 0,   .05],
-  [13,    46, -40, '#2a70bf', '#b9d8ea', '#fff8ec', 4.2, 1.0, .12, 0,   0],
-  [16,    25,  -22, '#3676b8', '#c4dae4', '#ffe6c0', 3.4, .92, .22, 0,   .05],
+  [8.5,   24, -46, '#1c68c8', '#b4dcf4', '#fff0dc', 3.7, .90, .18, 0,   .05],
+  [13,    46, -40, '#0b52bd', '#8ccaf3', '#fff8ec', 4.7, 1.05, .05, 0,   0],
+  [16,    25,  -22, '#1a63c0', '#a9d4ee', '#ffe9c8', 3.8, .96, .16, 0,   .05],
   [16.8,  15,   4, '#4f80bb', '#f3cfa2', '#ffcf98', 2.7, .80, .6,  0,   .15],
   [17.6,   8,  13, '#4a639c', '#ffb06a', '#ffa55c', 3.3, .70, 1.0, .05, .35],
   [18.4,   2,  15, '#374a86', '#ff8a5c', '#ff7a40', 1.9, .52, 1.1, .3,  .7],
@@ -76,7 +76,7 @@ export function makeSky() {
       vec3 hue(float h){return clamp(abs(fract(h+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);}
       void main(){
         vec3 d=normalize(vD);float y=max(d.y,0.);
-        vec3 c=mix(uHor,uTop,pow(y,.48));
+        vec3 c=mix(uHor,uTop,pow(y,mix(.42,.48,uNight)));
         float sd=max(dot(d,uSunDir),0.);
         // 노을은 해 주변의 지평선을 따라 넓게 번진다
         vec3 fl=normalize(vec3(d.x,d.y*2.6,d.z)),fs=normalize(vec3(uSunDir.x,uSunDir.y*2.6,uSunDir.z));
@@ -133,6 +133,6 @@ export function makeSky() {
       }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat);
-  m.frustumCulled = false; m.renderOrder = -10;
+  m.frustumCulled = false; m.renderOrder = 9000; // 불투명한 것 중 맨 마지막: 가려지지 않은 틈만 칠한다
   return m;
 }

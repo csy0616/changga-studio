@@ -2,17 +2,18 @@
 import * as THREE from 'three';
 import { U, NOISE } from './glsl.js';
 
-export function outdoor(mat, { windows = 0, wind = 0, snow = 1, cell = [3.4, 3.3], lit = .5, fx = '', glow = 0 } = {}) {
+export function outdoor(mat, { windows = 0, wind = 0, snow = 1, cell = [3.4, 3.3], lit = .5, fx = '', k = 0, glow = 0 } = {}) {
+  const K = { value: new THREE.Vector4(snow, wind, glow, windows) }, KF = { value: k }; // 숫자만 다른 재질은 셰이더를 새로 만들지 않고 값만 바꿔 쓴다
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U);
+    Object.assign(s.uniforms, U, { uK4: K, uFxK: KF });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      varying vec3 vWp,vWn,vLp,vLn;varying float vSeed;uniform float uTime,uWind;`)
+      uniform vec4 uK4;varying vec3 vWp,vWn,vLp,vLn;varying float vSeed;uniform float uTime,uWind;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 oP=vec3(0.);float sway=1.;
       #ifdef USE_INSTANCING
         oP=instanceMatrix[3].xyz;
       #endif
-      ${wind ? `{float k=${wind.toFixed(3)}*(.35+uWind);
+      ${wind ? `{float k=uK4.y*(.35+uWind);
         transformed.x+=sin(uTime*1.3+oP.x*1.7+oP.y*.9)*k*(.3+position.y);transformed.z+=cos(uTime*1.7+oP.z*2.1+oP.y)*k*.6*(.3+position.y);}` : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
       {vec4 w=vec4(transformed,1.);vec3 n=objectNormal;vLp=position;vLn=normal;vSeed=0.;
@@ -22,7 +23,7 @@ export function outdoor(mat, { windows = 0, wind = 0, snow = 1, cell = [3.4, 3.3
       #endif
       vWp=(modelMatrix*w).xyz;vWn=normalize(mat3(modelMatrix)*n);}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWp,vWn,vLp,vLn;varying float vSeed;uniform float uTime,uNight,uSnowAcc,uWet,uOut,uGlow,uRain,uShop;uniform vec3 uTop,uHor;${NOISE}
+      uniform vec4 uK4;uniform float uFxK;varying vec3 vWp,vWn,vLp,vLn;varying float vSeed;uniform float uTime,uNight,uSnowAcc,uWet,uOut,uGlow,uRain,uShop;uniform vec3 uTop,uHor;${NOISE}
       float gWin=0.,gLit=0.,gSn=0.;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       ${windows ? `if(abs(vLn.y)<.5){vec2 f=(abs(vLn.x)>.5?vLp.zy:vLp.xy)/vec2(${cell[0].toFixed(2)},${cell[1].toFixed(2)})+vec2(.5+vSeed*3.,.5);
@@ -32,17 +33,17 @@ export function outdoor(mat, { windows = 0, wind = 0, snow = 1, cell = [3.4, 3.3
         float r=h21(id+floor(vSeed*997.+.5)*.37+floor(vLn.xz*3.+.5)*17.);gLit=mix(step(${(1 - lit).toFixed(2)},r)*(.45+.9*fract(r*17.3)),${(lit * .62).toFixed(2)},smoothstep(.16,.5,fw)*.72);
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.10,.14,.19),uHor*.42+uTop*.10,.35+.25*fract(r*5.)),m*.88);}` : ''}
       ${fx}
-      ${snow ? `gSn=smoothstep(.30,.72,vWn.y+(vn(vWp.xz*5.)-.5)*.45)*uSnowAcc*${snow.toFixed(2)};
+      ${snow ? `gSn=smoothstep(.30,.72,vWn.y+(vn(vWp.xz*5.)-.5)*.45)*uSnowAcc*uK4.x;
         diffuseColor.rgb=mix(diffuseColor.rgb*(1.-uWet*.38),vec3(.86,.90,.96),gSn);` : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor=mix(roughnessFactor,roughnessFactor*.34,uWet*(1.-gSn)*step(.0,vWn.y));roughnessFactor=mix(roughnessFactor,.12,gWin*.9);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      ${glow ? `totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.80,.55)*(.10+uShop)*${glow.toFixed(2)};` : ''}
-      ${windows ? `totalEmissiveRadiance+=mix(vec3(1.,.66,.34),vec3(.85,.92,1.),step(.86,fract(gLit*7.7+vSeed)))*gWin*gLit*smoothstep(.12,.7,uNight)*${windows.toFixed(2)};` : ''}`)
+      ${glow ? `totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.80,.55)*(.10+uShop)*uK4.z;` : ''}
+      ${windows ? `totalEmissiveRadiance+=mix(vec3(1.,.66,.34),vec3(.85,.92,1.),step(.86,fract(gLit*7.7+vSeed)))*gWin*gLit*smoothstep(.12,.7,uNight)*uK4.w;` : ''}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       reflectedLight.indirectDiffuse*=uOut;`);
   };
-  mat.customProgramCacheKey = () => `out${windows}|${wind}|${snow}|${cell}|${lit}|${glow}|${fx}`;
+  mat.customProgramCacheKey = () => `out${!!windows}|${!!wind}|${!!snow}|${windows ? [cell, lit] : ''}|${!!glow}|${fx}`;
   return mat;
 }
 

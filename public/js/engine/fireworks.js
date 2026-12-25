@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { NOISE } from './glsl.js';
 
-const STARS = 170, TAIL = 13, N = STARS * TAIL;
+const STARS = 216, TAIL = 24, N = STARS * TAIL;
 // 종류: 국화(긴 꼬리), 모란(둥근 점), 버들(금빛으로 흘러내림), 고리, 야자, 반짝이, 나비 모양
 const KIND = {
   kiku: { r: 1, tail: .62, life: 2.9, drag: 1.55, g: 5, tw: 0 }, botan: { r: .95, tail: .12, life: 2.2, drag: 1.9, g: 6, tw: 0 }, yanagi: { r: .92, tail: 1.5, life: 5.2, drag: 1.35, g: 8.5, tw: .7 },
@@ -19,10 +19,10 @@ function shell() {
       void main(){float lag=aS.x*uP.x;float t=uT-lag;float life=uP.y*(.78+.32*aS.y);float k=uP.z;
         vec3 p=position*uR*(1.-exp(-k*max(t,0.)))*(.94+.12*aS.z);p.y-=uP.w*(max(t,0.)/k-(1.-exp(-k*max(t,0.)))/(k*k))*1.25;p.x+=.5*max(t,0.)*max(t,0.)*.25;
         float q=clamp(t/life,0.,1.);float al=step(0.,t)*smoothstep(1.,.62,q);
-        vec3 c=mix(vec3(1.7,1.55,1.3),mix(uC1,uC3,aS.w),smoothstep(.0,.14,q));c=mix(c,uC2,smoothstep(.38,.72,q));
+        vec3 k0=aS.w<.25?uC1:aS.w<.75?uC3:vec3(1.35,1.15,.72);vec3 c=mix(vec3(1.7,1.55,1.3),k0,smoothstep(.0,.14,q));c=mix(c,aS.w<.25?uC2:mix(k0,uC2,.35),smoothstep(.38,.72,q));
         float tw=mix(1.,.15+1.7*step(.55,fract(sin(aS.y*91.+floor(uT*17.)*7.3)*437.5)),uTw*smoothstep(.3,.65,q));
-        float head=1.-aS.x;al*=mix(.10+.55*head*head,1.,step(.98,head))*tw;vC=vec4(c*(1.1+2.2*exp(-uT*3.)),al);
-        vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=clamp(uSize*uPx*(.30+.42*head)/-m.z,1.,26.);}`,
+        float head=1.-aS.x;al*=mix(.05+.42*head*head,1.,step(.98,head))*tw;vC=vec4(c*(1.1+2.2*exp(-uT*3.)),al);
+        vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=clamp(uSize*uPx*(.24+.44*head*head)/-m.z,1.,26.);}`,
     fragmentShader: 'varying vec4 vC;void main(){float d=length(gl_PointCoord-.5)*2.;float a=exp(-d*d*4.5)*smoothstep(1.,.6,d);gl_FragColor=vec4(vC.rgb*a*vC.a*1.55,a*vC.a);}' });
   const m = new THREE.Points(g, mat); m.frustumCulled = false; m.visible = false; return m;
 }
@@ -38,7 +38,7 @@ export class Fireworks {
   fire({ x = rnd(1, -1), y = rnd(1, .55), kind, pal, size, delay = 0 } = {}) { const i = this.up.findIndex((u) => u.l <= 0); if (i < 0) return; const T = new THREE.Vector3(this.o.x + x * this.spread, this.o.y + y * this.h, this.o.z + rnd(1, -1) * this.depth); Object.assign(this.up[i], { l: 1, d: delay, t: 0, dur: 1.25 + y * .5, a: new THREE.Vector3(T.x * .82 + this.o.x * .18, this.o.y, T.z), b: T, kind: kind || pickK(), pal: pal || PAL[Math.random() * PAL.length | 0], size: size || rnd(1.2, .72), w: Math.random() * 6 }); this.onBoom?.('up', T); }
   burst(u) {
     const s = this.shells.find((q) => !q.on) || this.shells.reduce((a, b) => (a.t > b.t ? a : b)); const k = KIND[u.kind], U = s.m.material.uniforms, dir = s.m.geometry.attributes.position.array, at = s.m.geometry.attributes.aS.array, tilt = new THREE.Euler(rnd(.9, -.9), rnd(3), rnd(.7, -.7));
-    const count = { palm: 34, ring: 90, heart: 110, yanagi: 120 }[u.kind] || STARS, v = new THREE.Vector3(); for (let i = 0; i < STARS; i++) { const f = i / count, gold = i * 2.39996; let inner = 0; if (i >= count) v.set(0, 0, 0); else if (u.kind === 'ring') v.set(Math.cos(f * 6.283), 0, Math.sin(f * 6.283)).applyEuler(tilt); else if (u.kind === 'heart') { const a = f * 6.283; v.set(.0625 * 16 * Math.sin(a) ** 3, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16 + .12, rnd(.05, -.05)); } else { const y = 1 - 2 * (i + .5) / count, r = Math.sqrt(1 - y * y); v.set(Math.cos(gold) * r, y, Math.sin(gold) * r); inner = i % 3 === 0 && (u.kind === 'kiku' || u.kind === 'botan') ? 1 : 0; if (inner) v.multiplyScalar(.52); v.multiplyScalar(rnd(1.04, .95)); if (u.kind === 'palm') { v.y = Math.abs(v.y) * .8 + .1; } }
+    const count = { palm: 34, ring: 110, heart: 120, yanagi: 150 }[u.kind] || STARS, v = new THREE.Vector3(); for (let i = 0; i < STARS; i++) { const f = i / count, gold = i * 2.39996; let inner = 0; if (i >= count) v.set(0, 0, 0); else if (u.kind === 'ring') v.set(Math.cos(f * 6.283), 0, Math.sin(f * 6.283)).applyEuler(tilt); else if (u.kind === 'heart') { const a = f * 6.283; v.set(.0625 * 16 * Math.sin(a) ** 3, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16 + .12, rnd(.05, -.05)); } else { const y = 1 - 2 * (i + .5) / count, r = Math.sqrt(1 - y * y); v.set(Math.cos(gold) * r, y, Math.sin(gold) * r); if (u.kind === 'kiku' || u.kind === 'botan' || u.kind === 'kira') { inner = i % 6 === 0 ? 1 : i % 3 === 1 ? .5 : 0; v.multiplyScalar(inner === 1 ? .28 : inner ? .60 : 1); } v.multiplyScalar(rnd(1.04, .95)); if (u.kind === 'palm') { v.y = Math.abs(v.y) * .8 + .1; } }
       const s1 = Math.random(), s2 = Math.random(); for (let j = 0; j < TAIL; j++) { const o = i * TAIL + j; dir.set([v.x, v.y, v.z], o * 3); at.set([j / (TAIL - 1), s1, s2, inner], o * 4); } }
     s.m.geometry.attributes.position.needsUpdate = s.m.geometry.attributes.aS.needsUpdate = true; s.m.geometry.setDrawRange(0, count * TAIL); s.m.position.copy(u.b); s.t = 0; s.on = true; s.life = k.life * 1.12 + k.tail; s.m.visible = true; s.size = u.size;
     U.uR.value = 27 * u.size * k.r; U.uP.value.set(k.tail, k.life, k.drag, k.g); const [a, b] = u.kind === 'yanagi' ? ['#ffd489', '#d98a38'] : u.kind === 'palm' ? ['#ffe2a0', '#e8923c'] : u.pal; U.uC1.value.set(a); U.uC2.value.set(b).multiplyScalar(.9); U.uC3.value.set(u.pal[1]); U.uTw.value = k.tw; U.uSize.value = 1.05 + u.size * .35; s.col = new THREE.Color(a).lerp(new THREE.Color(b), .3);

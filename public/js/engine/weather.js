@@ -35,7 +35,7 @@ export function makeSnow(count, min, max) {
   for (let i = 0; i < count; i++) {
     const k = hash(i + .3) ** 1.7;
     pos.set([min.x + (max.x - min.x) * hash(i + .1), min.y + (max.y - min.y) * hash(i + .2), max.z + (min.z - max.z) * k], i * 3);
-    s[i] = .5 + hash(i + .7);
+    s[i] = (.5 + hash(i + .7)) * (i % 9 === 0 ? 1.75 : 1);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -45,10 +45,10 @@ export function makeSnow(count, min, max) {
     uniforms: { ...U, uMinY: { value: min.y }, uH: { value: max.y - min.y }, uB: { value: new THREE.Vector4(min.x, min.z, max.x - min.x, max.z - min.z) }, uPx: { value: 900 } },
     vertexShader: `attribute float aS;uniform float uTime,uMinY,uH,uWind,uPx;uniform vec3 uFree;uniform vec4 uB;varying float vA;
       void main(){vec3 p=position;if(uFree.z>.5){vec2 c=uFree.xy;p.xz=c+mod(p.xz-uB.xy-c,uB.zw)-uB.zw*.5;}float f=aS*6.28;
-        p.y=uMinY+mod(p.y-uMinY-uTime*(.45+.35*aS),uH);
-        p.x+=sin(uTime*.6+f*3.)*.28+sin(uTime*.23+p.y)*.3*uWind;p.z+=cos(uTime*.5+f*2.)*.2;
+        p.y=uMinY+mod(p.y-uMinY-uTime*(.36+.24*aS),uH);
+        p.x+=sin(uTime*.6+f*3.)*.28+sin(uTime*.23+p.y)*.3*uWind;p.z+=cos(uTime*.5+f*2.)*.2;p.x+=sin(uTime*.9*aS+f*5.)*.10;
         vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;
-        gl_PointSize=clamp(uPx*.021*aS/-m.z,1.2,22.);vA=smoothstep(.2,1.2,-m.z)*smoothstep(uMinY,uMinY+.6,p.y);}`,
+        gl_PointSize=clamp(uPx*.023*aS/-m.z,1.7,30.);vA=smoothstep(.2,1.2,-m.z)*smoothstep(uMinY,uMinY+.6,p.y);}`,
     fragmentShader: `uniform float uSnow;uniform vec3 uHor;varying float vA;
       void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.12,d);
         gl_FragColor=vec4(mix(vec3(.62,.68,.8),vec3(1.),clamp(uHor.g*1.6,0.,1.))*.95,a*vA*uSnow*.9);}`,
@@ -74,7 +74,7 @@ export function makeSteam({ count = 30, area = [1, 1], height = 1, size = .5, sp
         vec4 m=modelViewMatrix*vec4(p,1.);vZ=-m.z;m.xy+=position.xy*uP.y*(.45+l*1.25)*vec2(1.,1.15);gl_Position=projectionMatrix*m;}`,
     fragmentShader: `uniform vec4 uP;uniform float uTime,uK;uniform vec3 uHor,uWarm;varying vec2 vU;varying float vL,vS,vZ;${NOISE}
       void main(){vec2 q=vU-.5;float d=length(q);float n=fbm(q*3.2+vec2(vS*30.,-uTime*.12+vL*1.4+vS*9.));
-        float a=smoothstep(.5,.0,d+(.5-n)*.42)*sin(3.1416*pow(vL,.6))*uP.w*uK*smoothstep(.15,1.1,vZ/max(uP.y,.12));
+        float a=smoothstep(.5,.0,d+(.5-n)*.42)*smoothstep(.5,.30,d)*smoothstep(0.,.22,vU.y)*sin(3.1416*pow(vL,.6))*uP.w*uK*smoothstep(.8,2.6,vZ/max(uP.y,.12));
         gl_FragColor=vec4(uHor*.75+vec3(.16,.17,.19)+uWarm,a);}`,
   });
   const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.position.set(...origin); m.renderOrder = 6;

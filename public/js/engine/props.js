@@ -21,8 +21,8 @@ export const cyl = (r1, r2, h, mat, x, y, z, p, seg = 28) => mesh(new THREE.Cyli
 export const ball = (r, mat, x, y, z, p, s = 24) => mesh(new THREE.SphereGeometry(r, s, Math.ceil(s * .7)), mat, x, y, z, p);
 export const lathe = (pts, mat, x, y, z, p, seg = 40) => mesh(new THREE.LatheGeometry(pts.map((a) => new THREE.Vector2(...a)), seg), mat, x, y, z, p);
 export const tube = (pts, r, mat, p, seg = 40) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((a) => new THREE.Vector3(...a))), seg, r, 8), mat, 0, 0, 0, p);
-export function inst(geo, mat, list, parent, shadow = false) { // list: [x,y,z, sx,sy,sz, ry, rx, rz, color]
-  const m = new THREE.InstancedMesh(geo, mat, list.length); const o = new THREE.Object3D();
+export function inst(geo, mat, list, parent, shadow = false, order = 'XYZ') { // list: [x,y,z, sx,sy,sz, ry, rx, rz, color]
+  const m = new THREE.InstancedMesh(geo, mat, list.length); const o = new THREE.Object3D(); o.rotation.order = order;
   list.forEach((a, i) => { o.position.set(a[0], a[1], a[2]); o.scale.set(a[3] ?? 1, a[4] ?? a[3] ?? 1, a[5] ?? a[3] ?? 1); o.rotation.set(a[7] || 0, a[6] || 0, a[8] || 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); if (a[9]) m.setColorAt(i, new THREE.Color(a[9])); });
   m.castShadow = m.receiveShadow = shadow; m.frustumCulled = false; parent?.add(m); return m;
 }
@@ -152,17 +152,6 @@ export function bulbs(parent, pts, n, cols, size = .014, sag = .08) {
   mat.onBeforeCompile = (s) => { s.uniforms.uTime = U.uTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTw;uniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTw=1.+.45*sin(uTime*1.6+instanceMatrix[3].x*9.+instanceMatrix[3].y*13.);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTw;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=vTw*1.7;'); };
   return inst(new THREE.SphereGeometry(1, 10, 8), mat, list, parent);
 }
-export function xmasTree(parent, x, y, z, s = 1) {
-  const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); parent.add(g);
-  const nd = []; for (let i = 0; i < 2600; i++) { const t = Math.pow(rnd(), .72); const h = 1.55 * (1 - t) + .22; const a = rnd() * 6.283; const lay = .86 + .14 * Math.sin(h * 26); const r = t * .52 * lay * (.55 + .45 * rnd()); nd.push([Math.cos(a) * r, h - r * .16, Math.sin(a) * r, .011, .14, .011, -a, 0, -1.15 - rnd() * .5, ['#1f4a33', '#2a5c3d', '#183b2a'][i % 3]]); }
-  inst(new THREE.ConeGeometry(1, 1, 4), std('#fff', .85), nd, g, true);
-  cyl(.03, .045, .3, std('#4b3423', .9), 0, .12, 0, g); lathe([[0, 0], [.13, 0], [.16, .16], [.145, .17], [0, .15]], fabric('#b9a583', [3, 1]), 0, -.02, 0, g);
-  const orn = [], li = []; for (let i = 0; i < 90; i++) { const h = .3 + (i / 90) * 1.35; const r = (1.77 - h) / 1.55 * .52 * .93; const a = i * 2.4; if (i % 3 === 0) orn.push([Math.cos(a) * r, h - .05, Math.sin(a) * r, .026, .026, .026, 0, 0, 0, ['#a5332f', '#d9b36a', '#efe6d6'][i % 9 / 3 | 0]]); else li.push([Math.cos(a) * r, h, Math.sin(a) * r, .0085, .0085, .0085]); }
-  inst(new THREE.SphereGeometry(1, 16, 12), std('#fff', .25, .35), orn, g, true); inst(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd59a').multiplyScalar(2.2) }), li, g);
-  const st = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? .028 : .07, a = i * Math.PI / 5 + Math.PI / 2; st[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
-  mesh(new THREE.ExtrudeGeometry(st, { depth: .012, bevelEnabled: false }), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd27a').multiplyScalar(1.5) }), 0, 1.84, 0, g);
-  const l = new THREE.PointLight('#ffc27a', .5, 2.4, 2); l.position.set(0, .9, .5); g.add(l); return g;
-}
 /** 잎이 달린 나무 (가로수·단풍) */
 export function tree(parent, { x, y, z, h = 6, r = 2, leaves = 2600, cols, leaf = .16, trunk = '#4a3b30' }) {
   const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); const bark = outdoor(std(trunk, .95));
@@ -185,3 +174,10 @@ export function rockGeo(seed, detail = 4) {
   g.computeVertexNormals(); return g;
 }
 export { wood };
+
+/** 갈라진 면과 풍화된 결이 있는 바위. 여러 평면으로 깎은 덩어리에 잔 요철을 얹는다 */
+export function boulderGeo(seed, detail = 13) {
+  let s = seed * 9301 + 49297; const r = () => ((s = (s * 16807) % 2147483647) & 0xfffffff) / 0xfffffff, P = []; for (let i = 0; i < 15; i++) { const y = r() * 2 - 1, a = r() * 6.283, q = Math.sqrt(1 - y * y); P.push([Math.cos(a) * q, y, Math.sin(a) * q, .74 + r() * .30]); } P.push([.05, 1, .03, .66 + r() * .16]);
+  const h = (x, y, z) => { const q = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed * 13.7) * 43758.5453; return q - Math.floor(q); }, n3 = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = (t) => t * t * (3 - 2 * t), a = f(x - i), b = f(y - j), c = f(z - k), m = (p, q, t) => p + (q - p) * t; return m(m(m(h(i, j, k), h(i + 1, j, k), a), m(h(i, j + 1, k), h(i + 1, j + 1, k), a), b), m(m(h(i, j, k + 1), h(i + 1, j, k + 1), a), m(h(i, j + 1, k + 1), h(i + 1, j + 1, k + 1), a), b), c) - .5; };
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let q = 0; for (const [a, b, c, d] of P) { const t = (x * a + y * b + z * c) / d; if (t > 0) q += t ** 16; } let R = q ** (-1 / 16); const w = 1 - Math.abs(n3(x * 2.6 + 5, y * 4.6, z * 2.6) * 2); R += .13 * n3(x * 2.1, y * 2.1, z * 2.1) + .070 * n3(x * 5.2, y * 6.4, z * 5.2) + .034 * n3(x * 11, y * 13, z * 11) - .055 * Math.max(0, w - .86) / .14; p.setXYZ(i, x * R, y * R, z * R); } g.computeVertexNormals(); return g;
+}
