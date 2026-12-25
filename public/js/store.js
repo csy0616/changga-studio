@@ -16,6 +16,8 @@ export const store = {
   patch(kind, id, o) { const v = s[kind].find((x) => x.id === id); if (!v) return; Object.assign(v, o); push(call('PATCH', `/${kind}/${id}`, o)); emit(kind); },
   del(kind, id) { s[kind] = s[kind].filter((x) => x.id !== id); push(call('DELETE', `/${kind}/${id}`)); emit(kind); },
   set(o) { Object.assign(s.settings, o); clearTimeout(this.w); this.w = setTimeout(() => push(call('PUT', '/settings', s.settings)), 500); emit('settings'); },
+  /** 미뤄 둔 저장을 바로 끝낸다 (화면을 떠나기 전) */
+  async flush() { clearTimeout(this.w); try { await call('PUT', '/settings', s.settings); } catch { /* 다음에 다시 저장된다 */ } },
   temp(k, v) { if (v === undefined) return local[k]; local[k] = v; keep(); },
   minutes(d) { return s.sessions.filter((x) => !d || x.day === d).reduce((a, x) => a + x.minutes, 0); },
 };

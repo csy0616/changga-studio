@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Stage } from './engine/stage.js';
 import { env } from './engine/sky.js';
+import { softwareGL } from './engine/lean.js';
 import { draw } from './engine/textures.js';
 import { build as ocean } from './scenes/ocean.js';
 import { build as cafe } from './scenes/cafe.js';
@@ -9,18 +10,24 @@ import { build as matsuri } from './scenes/matsuri.js';
 import { build as hanok } from './scenes/hanok.js';
 import { build as newyork } from './scenes/newyork.js';
 import { build as hangang } from './scenes/hangang.js';
+import { build as pavilion } from './scenes/pavilion.js';
 import { build as cinema } from './scenes/cinema.js';
 import { makeFairy, stageOf, STAGES, NAMES, PIXIE } from './fairy.js';
 import { Sound, TRACKS, PRESET } from './audio.js';
 import { store, day } from './store.js';
 import { panels, el } from './ui/panels.js';
 import { Timer } from './ui/timer.js';
+import { music } from './ui/music.js';
+import { log } from './ui/log.js';
+import { rest } from './ui/rest.js';
+import { home } from './ui/home.js';
+import { SIGN, pic } from './ui/foods.js';
 
 const $ = (s) => document.querySelector(s), body = document.body;
-const PLACES = { ocean: ['부산 오션뷰', '창문'], cafe: ['한남동 카페', '창문'], onsen: ['산속 노천탕', '장지문'], hanok: ['고궁 한옥', '창호문'], matsuri: ['여름 마츠리', '창문'], newyork: ['뉴욕의 이브', '창문'], hangang: ['한강공원', '창문'], cinema: ['심야 영화관', '영사창'] };
+const PLACES = { ocean: ['부산 오션뷰', '창문'], cafe: ['한남동 카페', '창문'], onsen: ['산속 노천탕', '장지문'], hanok: ['고궁 한옥', '창호문'], matsuri: ['여름 마츠리', '창문'], newyork: ['뉴욕의 이브', '창문'], hangang: ['한강공원', '창문'], cinema: ['심야 영화관', '영사창'], pavilion: ['연못 정자', ''] };
 const TIMES = { live: '실시간', dawn: '아침', day: '낮', sunset: '노을', blue: '블루아워', night: '밤' }, HOUR = { dawn: 7.2, day: 13, sunset: 17.7, blue: 19.7, night: 21.8 };
 // 장소마다 가장 예쁜 하늘로 시작하고, 바꾼 하늘은 장소별로 기억한다
-const SKY = { ocean: ['live', 'clear'], cafe: ['live', 'clear'], onsen: ['live', 'clear'], hanok: ['dawn', 'clear'], matsuri: ['night', 'clear'], newyork: ['blue', 'snow'], hangang: ['live', 'clear'], cinema: ['sunset', 'clear'] };
+const SKY = { ocean: ['live', 'clear'], cafe: ['live', 'clear'], onsen: ['live', 'clear'], hanok: ['dawn', 'clear'], matsuri: ['night', 'clear'], newyork: ['blue', 'snow'], hangang: ['live', 'clear'], cinema: ['sunset', 'clear'], pavilion: ['live', 'clear'] };
 const WEATHER = { clear: '맑음', rain: '비', snow: '눈', rainbow: '무지개' }, GLASS = { clear: '탁 트인 뷰', frost: '반투명 유리', auto: '날씨 따라' };
 const now = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
 
@@ -28,13 +35,14 @@ await store.load();
 const S = store.s.settings, set = (o) => store.set(o);
 const month = new Date(), xmasDay = month.getMonth() === 11; // 12월이면 장식을 기본으로 켠다
 S.place = PLACES[location.hash.slice(1)] ? location.hash.slice(1) : PLACES[S.place] ? S.place : 'ocean'; S.sky ??= {}; const loadSky = () => { const k = S.sky[S.place] || SKY[S.place]; S.time = k[0]; S.wx = WEATHER[k[1]] ? k[1] : 'clear'; S.hour = k[2] ?? S.hour; }, keepSky = () => { S.sky[S.place] = [S.time, S.wx, S.hour]; set({}); }; loadSky(); S.fairy = NAMES[S.fairy] ? S.fairy : 'blossom'; S.glass ??= 'auto'; S.mix ??= {}; S.master ??= .8;
+const alone = () => !!S.alone?.[S.place]; // 장소마다 따로 기억한다
 const xmasOn = () => S.deco ?? xmasDay;
 
 // 노트북 화면: 남은 시간과 지금 할 일이 3D 안에 비친다
 const screen = draw(1600, 1000, () => {});
-let stage; try { stage = new Stage($('#view'), { ocean, cafe, onsen, hanok, matsuri, newyork, hangang, cinema }, { screenTex: screen }); } catch (e) { console.error(e); $('#nogl').hidden = false; throw e; }
+let stage; try { stage = new Stage($('#view'), { ocean, cafe, onsen, hanok, matsuri, newyork, hangang, cinema, pavilion }, { screenTex: screen }); } catch (e) { console.error(e); $('#nogl').hidden = false; throw e; }
 const sound = new Sound(); const fairy = makeFairy(); S.wear ??= {}; const wear = () => S.wear[S.fairy] || {}; fairy.setKind(S.fairy, wear());
-stage.state = { get open() { return stage.open; }, get playing() { return sound.on && sound.lv('music') > 0; }, onKnock: () => sound.knock(), onFire: (k, p, s) => sound.firework(k, p, s), onChime: () => sound.furin(), onSleigh: () => sound.bells(), get cam() { return stage.cam.position; }, get px() { return stage.px || 700; } };
+stage.state = { get open() { return stage.open; }, get fire() { return !!S.fire; }, get playing() { return !!MU?.st.on || (sound.on && sound.lv('music') > 0); }, onKnock: () => sound.knock(), onFire: (k, p, s) => sound.firework(k, p, s), onChime: () => sound.furin(), onSleigh: () => sound.bells(), get cam() { return stage.cam.position; }, get px() { return stage.px || 700; } };
 
 // ── 말풍선 ──
 const bub = $('#bubble'); let bubT = 0; const queue = [];
@@ -46,7 +54,7 @@ const timer = new Timer((ev, v) => {
   if (ev === 'start') say(timer.kind === 'rest' ? '쉬는 시간이에요. 먼 곳을 바라봐요.' : timer.len === 5 ? '딱 5분만 앉아 있어요. 그걸로 충분해요.' : nowTodo() ? `지금은 ‘${nowTodo().text.slice(0, 26)}’ 할 시간이에요` : '같이 시작해요. 저도 책을 펼게요.');
   if (ev === 'resume') say('돌아왔네요. 이어서 해요.'); if (ev === 'pause') say('잠깐 멈췄어요. 준비되면 다시 눌러요.');
   if (ev === 'mark') say(v === .5 ? '50% 했어요. 지금 잘하고 있어요.' : v === .8 ? '거의 다 왔어요.' : '조금만 더 해요, 화이팅!', { cheer: v === .5 });
-  if (ev === 'done') { sound.chime(); if (timer.len === 5) say('5분 해냈어요! 조금 더 해 볼까요?', { cheer: true, act: [['20분 더', () => { timer.pick(20); timer.toggle(); }], ['쉴래요', () => { timer.pick(5, 'rest'); timer.toggle(); }]] }); else say('다 했어요, 수고했어요!', { cheer: true, act: [['5분 쉬기', () => { timer.pick(5, 'rest'); timer.toggle(); }]] }); const a = stageOf(total() - timer.len), b = stageOf(total()); if (b > a) setTimeout(() => say(`같이 공부한 덕분에 ${STAGES[b][1]}이 됐어요!`, { cheer: true }), 21000); }
+  if (ev === 'done') { sound.chime(); if (timer.len === 5) say('5분 해냈어요! 조금 더 해 볼까요?', { cheer: true, act: [['20분 더', () => { timer.pick(20); timer.toggle(); }], ['쉴래요', () => { timer.pick(5, 'rest'); timer.toggle(); }]] }); else say('다 했어요, 수고했어요!', { cheer: true, act: [['쉬러 나가기', () => { timer.pick(5, 'rest'); timer.toggle(); RE.go(); }], ['앉아서 쉬기', () => { timer.pick(5, 'rest'); timer.toggle(); }]] }); const a = stageOf(total() - timer.len), b = stageOf(total()); if (b > a) setTimeout(() => { fairy.react('spin'); say(`같이 공부한 덕분에 ${STAGES[b][1]}이 됐어요!`, { cheer: true }); }, 21000); }
   if (ev === 'rested') { sound.chime(); say('다 쉬었어요. 한 번 더 앉아 볼까요?', { act: [['25분 시작', () => { timer.pick(25); timer.toggle(); }]] }); }
   drawTimer();
 });
@@ -79,6 +87,12 @@ function drawScreen(t) {
   rr(560, 884, 480, 88, 26, 'rgba(255,255,255,.30)'); ['#f0b98a', '#8fc1b5', '#f3d58a', '#b9a8dc', '#e98f8f', '#f7f1e4'].forEach((c, i) => rr(582 + i * 74, 898, 60, 60, 16, c)); screen.needsUpdate = true;
 }
 const P = panels({ say, focusTodo: () => { drawTimer(); } });
+const L = log({ say, fairy, name: () => NAMES[S.fairy], place: () => PLACES[S.place][0], onEnd: () => { if (timer.running) timer.toggle(); }, onLeave: () => leave() }), MU = music({ say, onPlay: () => mixVol() }), RE = rest({ stage, fairy, sound, say, log: L, S, onMood: () => mixVol() });
+$('#logBtn').onclick = () => L.toggle(); $('#musicBtn').onclick = () => MU.w.toggle(); $('#restBtn').onclick = () => RE.go(); $('#endBtn').onclick = () => L.finish(); $('#homeBtn').onclick = () => { if (timer.running) say('집중 시간이 흐르고 있어요. 멈추고 첫 화면으로 갈까요?', { ms: 9000, act: [['멈추고 가기', () => { timer.toggle(); leave(); }], ['계속 할래요', () => {}]] }); else leave(); };
+document.addEventListener('changga:alldone', () => say('오늘 할 일을 다 했어요! 정말 수고했어요.', { cheer: true, ms: 12000, act: [['영수증 받기', () => L.finish()], ['더 할래요', () => {}]] }));
+/** 첫 화면으로: 저장을 끝내고, 화면을 덮은 뒤 처음부터 다시 연다 */
+async function leave() { $('#fade').classList.remove('off'); await Promise.all([store.flush(), nap(stage.still ? 80 : 750)]); location.reload(); }
+ $('#dipBtn').onclick = () => RE.water('dip'); $('#gazeBtn').onclick = () => RE.water('gaze'); $('#hearthBtn').onclick = () => RE.hearth();
 
 const slide = () => { stage.shiftTo = innerWidth > 900 && document.querySelector('.drawer.show:not(.hiding),.drawer.showing') ? 192 : 0; const c = document.querySelector('#closet.show:not(.hiding),#closet.showing'); stage.peek = c ? fairy.g.position : null; stage.riseTo = c && innerWidth <= 900 ? innerHeight * .24 : 0; };
 for (const n of ['show', 'shown', 'hide', 'hidden']) document.addEventListener(n + '.bs.offcanvas', () => setTimeout(slide)); addEventListener('resize', slide);
@@ -91,7 +105,7 @@ const hh = (h) => `${h < 12 ? '오전' : '오후'} ${Math.floor(h) % 12 || 12}:$
 function settings() {
   const keepScroll = $('#placePanel').scrollTop, a = document.activeElement?.textContent;
   $('#placePanel').replaceChildren(row('장소', seg('장소', Object.fromEntries(Object.entries(PLACES).map(([k, v]) => [k, v[0]])), S.place, travel)), row('시간', hourIn, seg('시간대', TIMES, S.time, (k) => { S.time = k; keepSky(); apply(); })), row('날씨', seg('날씨', WEATHER, S.wx, (k) => { S.wx = k; keepSky(); apply(); if (k === 'rain' && S.place !== 'hanok' && S.place !== 'onsen') tip('rain'); })), row('도구 유리', seg('도구 유리', GLASS, S.glass, (k) => { set({ glass: k }); apply(); })),
-    row('꾸미기', seg('크리스마스 장식', { true: '크리스마스 장식', false: '장식 없이' }, xmasOn(), (k) => { set({ deco: k === 'true' }); apply(); })), row('화면 움직임', seg('화면 움직임', { true: '부드럽게', false: '멈춤' }, !stage.still, (k) => { set({ still: k === 'false' }); stage.still = k === 'false'; settings(); })), row('화질', seg('화질', { auto: '자동', 0: '가볍게', 1: '보통', 2: '선명하게' }, S.q ?? 'auto', (k) => { set({ q: k }); quality(); settings(); })));
+    row('사람', seg('사람', { true: '사람 있음', false: '사람 없음' }, !alone(), (k) => { (S.alone ||= {})[S.place] = k === 'false'; set({}); apply(); })), row('꾸미기', seg('크리스마스 장식', { true: '크리스마스 장식', false: '장식 없이' }, xmasOn(), (k) => { set({ deco: k === 'true' }); apply(); })), ...(stage.place?.boats ? [row('돛단배', seg('돛단배', { 0: '없음', 1: '한 척만', 4: '여럿' }, S.boats ?? 1, (k) => { set({ boats: +k }); apply(); }))] : []), row('화면 움직임', seg('화면 움직임', { on: '부드럽게', slow: '천천히', off: '멈춤' }, stage.still ? 'off' : S.slow ? 'slow' : 'on', (k) => { set({ still: k === 'off' }); stage.still = k === 'off'; slow(k === 'slow', true); set({}); settings(); })), row('화질', seg('화질', { auto: '자동', 0: '가볍게', 1: '보통', 2: '선명하게' }, S.q ?? 'auto', (k) => { set({ q: k }); quality(); settings(); })));
   $('#placePanel').scrollTop = keepScroll; if (a) [...$('#placePanel').querySelectorAll('button')].find((b) => b.textContent === a)?.focus();
 }
 // ── 옷장: 친구를 고르고 옷, 머리 장식, 날개를 따로 갈아입힌다 ──
@@ -106,27 +120,62 @@ function closet() {
   box.scrollTop = top;
 }
 $('#closet').addEventListener('show.bs.offcanvas', closet);
-function labels() { const h = stage.hourTo; $('#placeName').textContent = PLACES[S.place][0]; $('#placeSub').textContent = `${hh(h)}, ${WEATHER[S.wx]}`; if (document.activeElement !== hourIn) hourIn.value = h; $('#winBtn').textContent = `${PLACES[S.place][1]} ${stage.openTo ? '닫기' : '열기'}`; $('#winBtn').setAttribute('aria-pressed', String(!!stage.openTo)); }
+function labels() { const h = stage.hourTo; $('#water').hidden = !stage.place?.dip; $('#hearthBtn').hidden = !stage.place?.hearth; $('#folkBtn').setAttribute('aria-pressed', String(!alone())); $('#placeName').textContent = PLACES[S.place][0]; $('#placeSub').textContent = `${hh(h)}, ${WEATHER[S.wx]}`; if (document.activeElement !== hourIn) hourIn.value = h; $('#winBtn').textContent = `${PLACES[S.place][1]} ${stage.openTo ? '닫기' : '열기'}`; $('#winBtn').setAttribute('aria-pressed', String(!!stage.openTo)); $('#winBtn').hidden = !!stage.out || !PLACES[S.place][1] || !!stage.wideTo; $('#wideBtn').hidden = !!stage.out; $('#wideBtn').textContent = stage.wideTo ? '원래 방으로' : '탁 트인 뷰'; $('#wideBtn').setAttribute('aria-pressed', String(!!stage.wideTo)); $('#seatBtn').textContent = stage.out ? '책상에 앉기' : '앞자리에 앉기'; $('#seatBtn').setAttribute('aria-pressed', String(!!stage.out)); $('#seatBtn').hidden = !stage.place?.seat; $('#restBtn').textContent = stage.place?.walk?.n || '나가서 쉬기'; fires(); }
 function apply() {
   stage.hourTo = S.time === 'live' ? now() : S.time === 'free' ? S.hour ?? 13 : HOUR[S.time]; stage.weather(S.wx); const wet = S.wx === 'rain' || S.wx === 'snow'; const frost = S.glass === 'frost' || (S.glass === 'auto' && wet); body.dataset.glass = frost ? 'frost' : 'clear'; stage.fogGlass = S.glass !== 'clear';
-  if (stage.place) stage.place.xmas.visible = xmasOn(); mixVol(); settings(); labels();
+  if (stage.place) { stage.xm(); stage.crowd(!alone()); stage.place.boats?.(S.boats ?? 1); } mixVol(); settings(); labels();
 }
-function quality() { const q = S.q ?? 'auto'; stage.autoQ = q === 'auto'; stage.setQuality(q === 'auto' ? (matchMedia('(pointer:coarse)').matches ? 1 : 2) : +q); }
+stage.wantOut = (k) => !!S.front?.[k]; stage.xm = () => { stage.place.xmas.visible = xmasOn() && !stage.out && !(stage.wideTo || stage.wideU > 0); };
+const seatFairy = () => { const p = stage.spot; (stage.at || p.scene).add(fairy.g, fairy.dots); fairy.place(p.fairy); };
+stage.onQuality = (q) => { body.classList.toggle('lite', q < 2); if (stage.autoQ) set({ qAuto: q }); };
+function quality() { const q = S.q ?? 'auto'; stage.autoQ = q === 'auto'; stage.setQuality(q === 'auto' ? Math.min(S.qAuto ?? 1, matchMedia('(pointer:coarse)').matches ? 1 : 2) : +q); }
 const tips = {}; const tip = (k) => { if (tips[k]) return; tips[k] = 1; say('창문을 닫으면 유리에 빗방울이 맺혀요.'); };
-let moving = false;
+let moving = false, started = false; const paint = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 30)); setTimeout(r, 150); }), nap = (ms) => new Promise((r) => setTimeout(r, ms));
+// 장소마다 다른 준비 문구와 그림. 그림은 transform과 opacity만 움직여 준비하느라 바쁠 때도 멈추지 않는다
+const PREP = {
+  ocean: ['파도를 부르고 있어요', '광안대교에 불을 켜고 있어요', '유리창의 소금기를 닦고 있어요', '갈매기에게 인사하고 있어요'], cafe: ['원두를 갈고 있어요', '첫 잔을 내리는 중이에요', '창가 자리를 맡아 두었어요', '갓 구운 크루아상을 꺼내고 있어요'],
+  onsen: ['온천물을 데우고 있어요', '등롱에 불을 붙이고 있어요', '눈길을 쓸고 있어요', '수건을 개어 두고 있어요'], hanok: ['대청마루를 닦고 있어요', '청사초롱을 거는 중이에요', '장독 뚜껑을 열어 볕을 쬐고 있어요', '문살에 창호지를 바르고 있어요'],
+  pavilion: ['잉어에게 밥을 주고 있어요', '연잎 위 물방울을 굴리는 중이에요', '정자 마루에 방석을 놓고 있어요', '찻물을 올리고 있어요'], matsuri: ['불꽃을 하늘에 재우고 있어요', '노점 등불을 켜고 있어요', '금붕어를 풀어놓는 중이에요', '유카타 띠를 매고 있어요'],
+  newyork: ['트리에 전구를 감고 있어요', '벽난로에 장작을 넣고 있어요', '스케이트장 얼음을 고르고 있어요', '핫초코에 마시멜로를 띄우고 있어요'], hangang: ['돗자리를 펴고 있어요', '라면 물을 올렸어요', '오리배를 띄우는 중이에요', '다리 분수를 켜고 있어요'],
+  cinema: ['팝콘을 튀기는 중이에요', '객석을 마련하고 있어요', '필름을 걸고 있어요', '불을 하나씩 끄고 있어요'],
+};
+let prepT; const wait = (k, _, p) => {
+  const w = $('#wait'); w.hidden = !k; if (!k) { clearInterval(prepT); w.dataset.k = ''; return; } $('#waitBar').style.transform = `scaleX(${p})`; if (w.dataset.k === k) return; w.dataset.k = k; w.style.backgroundImage = `linear-gradient(rgba(12,18,21,.62),rgba(12,18,21,.78)),url(${window.CHANGGA.assets}img/${k}.jpg)`; $('#waitName').textContent = PLACES[k][0]; $('#waitArt').replaceChildren(el('img', { src: pic(SIGN[k]), alt: '' }));
+  let i = Math.random() * 4 | 0; const t = $('#waitText'), next = () => { t.textContent = PREP[k][i++ % PREP[k].length]; t.classList.remove('in'); void t.offsetWidth; t.classList.add('in'); }; next(); clearInterval(prepT); prepT = setInterval(next, 1900);
+};
+/** 장소 옮기기: 무거운 준비는 기다림 화면 뒤에서 나눠 한다 */
 async function travel(k, first) {
-  if (moving || (k === S.place && !first)) return; moving = true; $('#fade').classList.remove('off'); await new Promise((r) => setTimeout(r, first ? 60 : stage.still ? 60 : 1100));
-  set({ place: k }); if (!first) loadSky(); const p = stage.go(k); p.scene.add(fairy.g, fairy.dots); fairy.place(p.fairy); if (!first) { try { history.replaceState(null, '', '#' + k); } catch { /* 액자 안에서는 막힐 수 있다 */ } } apply(); stage.jump(stage.hourTo, S.wx); if (!first && stage.place.fw && S.time !== 'night' && S.time !== 'blue') setTimeout(() => say('밤이 되면 불꽃놀이가 시작돼요.', { act: [['밤으로 바꾸기', () => { S.time = 'night'; keepSky(); apply(); }]] }), 1500); if (!first && k === 'cinema' && !S.tipFilm) { set({ tipFilm: 1 }); setTimeout(() => say('시간과 날씨를 바꾸면 영화 속 하늘도 바뀌어요.', { ms: 9000 }), 7000); } draw3(0); $('#fade').classList.add('off'); moving = false;
+  if (moving || (k === S.place && !first)) return; moving = true; if (stage.away) RE.reset(); $('#fade').classList.remove('off'); await nap(first ? 60 : stage.still ? 60 : 1100);
+  set({ place: k }); if (!first) loadSky(); const fresh = !stage.places[k]; if (fresh) { wait(k, '공간을 짓고 있어요', .12); await paint(); }
+  stage.wideTo = S.wide?.[k] ? 1 : 0; const p = stage.go(k); seatFairy(); if (stage.wideTo) stage.openTo = stage.open = 1; if (!first) { try { history.replaceState(null, '', '#' + k); } catch { /* 액자 안에서는 막힐 수 있다 */ } } apply(); stage.jump(stage.hourTo, S.wx); stage.step(0);
+  if (fresh) { wait(k, '빛과 질감을 입히고 있어요', .45); await paint(); await stage.warm((q) => wait(k, '빛과 질감을 입히고 있어요', .45 + q * .5)); wait(k, '창문을 닦고 있어요', .97); await paint(); }
+  draw3(0); await nap(0); wait(null); $('#fade').classList.add('off'); moving = false; stage.skip = 45; stage.fps = [];
+  if (!first && stage.place.fw && S.time !== 'night' && S.time !== 'blue') setTimeout(() => say('밤이 되면 불꽃놀이가 시작돼요.', { act: [['밤으로 바꾸기', () => { S.time = 'night'; keepSky(); apply(); }]] }), 1500); if (!first && k === 'cinema' && !S.tipFilm) { set({ tipFilm: 1 }); setTimeout(() => say('시간과 날씨를 바꾸면 영화 속 하늘도 바뀌어요.', { ms: 9000 }), 7000); }
 }
-addEventListener('hashchange', () => { const k = location.hash.slice(1); if (PLACES[k]) travel(k); });
-const toggleWin = (v = !stage.openTo) => { stage.openTo = v ? 1 : 0; labels(); };
+addEventListener('hashchange', () => { const k = location.hash.slice(1); if (PLACES[k]) started ? travel(k) : choose(k); });
+/** 첫 화면에서 고르기: 3D는 아직 만들지 않고 사진만 바꾼다 */
+function choose(k) { set({ place: k }); loadSky(); $('#poster').style.backgroundImage = `url(${window.CHANGGA.assets}img/${k}.jpg)`; try { history.replaceState(null, '', '#' + k); } catch { /* 액자 안 */ } }
+/** 부산 밤바다 불꽃놀이 켜고 끄기. 낮이면 밤으로 바꾼다 */
+function fires(v) { const has = stage.place?.id === 'ocean' && !!stage.place.show; for (const b of [$('#fireBtn'), $('#filmFire')]) { b.hidden = !has || (b.id === 'fireBtn' && !!stage.away); b.textContent = S.fire ? '불꽃놀이 끄기' : '불꽃놀이'; b.setAttribute('aria-pressed', String(!!S.fire)); } if (v == null || !has) return; set({ fire: v }); if (v) { const h = stage.hourTo; if (h > 5.5 && h < 19) { S.time = 'night'; } if (S.wx === 'rain' || S.wx === 'snow') S.wx = 'clear'; keepSky(); stage.place.show.wait = 1.2; stage.place.show.n = 0; apply(); say('광안대교 쪽을 봐요. 곧 터져요!', { ms: 4200, cheer: true }); } else { apply(); } fires(); }
+$('#fireBtn').onclick = $('#filmFire').onclick = () => fires(!S.fire);
+const toggleWin = (v = !stage.openTo) => { if (stage.out) return; stage.openTo = v ? 1 : 0; if (!v && stage.wideTo) return openWide(false, true); labels(); };
+/** 창문을 통째로 걷어 풍경만 남긴다. 장소마다 기억한다 */
+function openWide(v = !stage.wideTo, shut) { if (stage.out || stage.away || stage.cine || moving) return; stage.wideTo = v ? 1 : 0; (S.wide ||= {})[S.place] = v; set({}); if (!shut) stage.openTo = 1; labels(); if (v) say(pickR(['이제 아무것도 안 가려요.', '풍경만 남겼어요. 숨 한번 크게 쉬어 봐요.']), { ms: 3200 }); }
+$('#wideBtn').onclick = () => openWide();
+// 사람 있음 / 없음을 한 번에 바꾼다
+const folks = () => { const v = !alone(); (S.alone ||= {})[S.place] = v; set({}); apply(); say(v ? '조용히 둘만 있어요.' : '사람들이 다시 놀러 왔어요.', { ms: 2600 }); }; $('#folkBtn').onclick = folks;
+/** 풍경 앞자리로 나가기 / 방으로 돌아오기 */
+async function sit(v = !stage.out) {
+  if (moving || !stage.place?.front || stage.cine || stage.away) return; moving = true; const f = $('#fade'); f.classList.remove('off'); await nap(stage.still ? 80 : 700); (S.front ||= {})[S.place] = v; set({}); stage.sit(v); stage.view.dolly = stage.still ? 0 : 1; seatFairy(); if (v) stage.openTo = stage.open = 1; labels(); stage.step(0); draw3(0); await nap(60); f.classList.add('off'); moving = false; stage.skip = 45; stage.fps = [];
+}
+$('#seatBtn').onclick = () => sit();
 $('#winBtn').onclick = () => toggleWin();
 const sheet = (b, p, on) => { p.hidden = !on; b.setAttribute('aria-expanded', String(on)); };
 const pb = $('#placeBtn'), pp = $('#placePanel'), mb = $('#mixBtn'), mx = $('#mixer'); pb.onclick = () => { sheet(pb, pp, pp.hidden); }; mb.onclick = () => { sheet(mb, mx, mx.hidden); };
 
 // ── 사운드 믹서 ──
-const mixOf = () => ({ ...PRESET[S.place], ...(S.wx === 'rain' ? { rain: .55, ...(S.place === 'hanok' ? { drip: .55, birds: 0 } : {}) } : {}), ...(S.wx === 'snow' ? { wind: .35, gulls: 0 } : {}), ...(S.mix[S.place] || {}) });
-function mixVol() { sound.bgm = S.bgm ?? true; sound.asmr = S.asmr ?? true; const m = mixOf(); for (const k in TRACKS) sound.vol[k] = m[k] || 0; sound.apply(); drawMix(); }
+const mixOf = () => ({ ...PRESET[S.place], ...(S.wx === 'rain' ? { rain: .46, ...(S.place === 'hanok' || S.place === 'pavilion' ? { drip: .34, birds: 0 } : {}) } : {}), ...(S.wx === 'snow' ? { wind: .3, insects: 0, birds: 0 } : {}), ...(alone() ? { murmur: 0 } : {}), ...(S.fire && S.place === 'ocean' ? { fire: .5 } : {}), ...(S.mix[S.place] || {}), ...(RE.flame ? { hearth: .85, city: .04, wind: .06, bells: 0 } : {}) });
+function mixVol() { sound.bgm = (S.bgm ?? true) && !MU?.st.on; sound.asmr = S.asmr ?? true; const m = mixOf(); for (const k in TRACKS) sound.vol[k] = m[k] || 0; sound.apply(); drawMix(); }
 const fill = (i) => { i.style.setProperty('--v', i.value + '%'); return i; };
 const SW = { bgm: ['배경 음악', 'B'], asmr: ['자연 소리 ASMR', 'N'] };
 function toggleSound(k) { const on = !(S[k] ?? true); set({ [k]: on }); sound[k] = on; if (!sound.on) sound.start(); if (on) sound.muted = false; sound.apply(); drawMix(); return on; }
@@ -143,17 +192,29 @@ function drawMix() {
 
 // ── 시점과 단축키 ──
 const cv = $('#view'); let drag = null;
-addEventListener('pointermove', (e) => { stage.mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); if (drag) { const v = stage.view; v.yawTo = THREE.MathUtils.clamp(drag.y0 + (e.clientX - drag.x) * .0022, -.62, .62); v.pitchTo = THREE.MathUtils.clamp(drag.p0 + (e.clientY - drag.y) * .0016, -.32, .30); } });
+addEventListener('pointermove', (e) => { stage.mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); if (drag) { const v = stage.view, m = Math.hypot(e.clientX - drag.x, e.clientY - drag.y); if (stage.steady) { if (m > 40 && !drag.told) { drag.told = 1; say('시야가 고정돼 있어요. 풀고 싶으면 V 키나 시야 고정을 눌러요.', { ms: 3200 }); } return; } const dead = stage.focus ? 46 : 8; if (!drag.on) { if (m < dead) return; drag.on = 1; drag.x = e.clientX; drag.y = e.clientY; } v.yawTo = THREE.MathUtils.clamp(drag.y0 + (e.clientX - drag.x) * (stage.slow ? .0010 : .0017), stage.away ? -2.6 : -(!stage.out && stage.place?.turn || .62), stage.away ? 2.6 : !stage.out && stage.place?.turn || .62); v.pitchTo = THREE.MathUtils.clamp(drag.p0 + (e.clientY - drag.y) * (stage.slow ? .0008 : .0013), stage.away ? -.8 : -.32, stage.away ? .7 : .30); } });
 cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, y0: stage.view.yawTo, p0: stage.view.pitchTo }; sheet(pb, pp, false); sheet(mb, mx, false); }); addEventListener('pointerup', () => { drag = null; }); addEventListener('pointercancel', () => { drag = null; });
-cv.addEventListener('wheel', (e) => { stage.view.zoomTo = THREE.MathUtils.clamp(stage.view.zoomTo * (1 + e.deltaY * .0007), .62, 1.18); }, { passive: true }); cv.addEventListener('dblclick', () => { const v = stage.view; v.yawTo = v.pitchTo = 0; v.zoomTo = 1; });
+cv.addEventListener('wheel', (e) => { if (stage.steady) return; stage.view.zoomTo = THREE.MathUtils.clamp(stage.view.zoomTo * (1 + e.deltaY * (stage.slow ? .0003 : .0006)), .62, 1.18); }, { passive: true }); cv.addEventListener('dblclick', () => { if (stage.steady) return; const v = stage.view; v.yawTo = v.pitchTo = 0; v.zoomTo = 1; });
 // 영화 모드: 도구를 숨기고 카메라가 창밖을 한 바퀴 돈다
-const film = () => { if (stage.cine || moving) return; bare(false); body.classList.add('film'); stage.film3(true); $('#endFilm').focus({ preventScroll: true }); }; stage.onCine = (on) => { if (!on) { body.classList.remove('film'); stage.view.yawTo = stage.view.pitchTo = 0; } labels(); }; $('#film').onclick = film; $('#endFilm').onclick = () => stage.film3(false);
+/** 시야 고정: 마우스를 움직이거나 끌어도 화면이 그대로 있다. 집중 타이머가 도는 동안에는 저절로 잔잔해진다 */
+const steady = (v = !S.steady, quiet) => { S.steady = !!v; stage.steady = S.steady; document.querySelectorAll('[data-steady],#steady').forEach((b) => b.setAttribute('aria-pressed', String(S.steady))); if (!quiet) { set({}); say(S.steady ? '시야를 고정했어요. 마우스를 움직여도 화면이 그대로예요.' : '시야를 풀었어요. 화면을 끌어서 둘러봐요.', { ms: 3200 }); } }; $('#steady').onclick = () => steady();
+/** 천천히 보기: 시점이 훨씬 느리고 작게 움직인다. 화면이 휙휙 도는 것이 어지러운 사람을 위한 것 */
+const slow = (v = !S.slow, quiet) => { S.slow = !!v; stage.slow = S.slow; document.querySelectorAll('[data-slow],#slow').forEach((b) => b.setAttribute('aria-pressed', String(S.slow))); if (!quiet) { set({}); say(S.slow ? '이제 화면이 아주 천천히 움직여요. 어지러우면 시야 고정도 있어요.' : '원래 빠르기로 돌아왔어요.', { ms: 3200 }); } }; $('#slow').onclick = () => slow();
+const film = (key) => { if (stage.cine || moving || stage.away) return; if (stage.place.cineSea && typeof key !== 'string') { bare(false); say('어떻게 볼까요?', { act: [['동네 한 바퀴', () => film('cine')], ['바다만 보기', () => film('cineSea')]] }); return; } bare(false); body.classList.add('film'); stage.film3(true, key); fires(); $('#endFilm').focus({ preventScroll: true }); }; stage.onCine = (on) => { if (!on) { body.classList.remove('film'); stage.view.yawTo = stage.view.pitchTo = 0; } labels(); }; $('#film').onclick = () => film(); $('#endFilm').onclick = () => stage.film3(false);
 const bare = (v) => { body.classList.toggle('bare', v); $('#showUi').hidden = !v; if (v) { ['calendar', 'todo', 'dump'].forEach((i) => P.drawer(i).hide()); $('#showUi').focus({ preventScroll: true }); } }; $('#hideUi').onclick = () => bare(true); $('#showUi').onclick = () => bare(false);
+let ent = 0;
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (stage.cine) stage.film3(false); sheet(pb, pp, false); sheet(mb, mx, false); if (body.classList.contains('bare')) bare(false); } if (body.classList.contains('intro') || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|BUTTON/.test(e.target.tagName)) return;
-  const f = { ' ': () => timer.toggle(), KeyT: () => P.open('todo'), KeyD: () => P.open('dump'), KeyC: () => P.open('calendar'), KeyH: () => bare(!body.classList.contains('bare')), KeyW: () => toggleWin(), Digit1: () => travel('ocean'), Digit2: () => travel('cafe'), Digit3: () => travel('onsen'), Digit4: () => travel('hanok'), Digit5: () => travel('matsuri'), Digit6: () => travel('newyork'), Digit7: () => travel('hangang'), Digit8: () => travel('cinema'), KeyM: () => film(), KeyB: () => tipSw('bgm'), KeyN: () => tipSw('asmr') }[e.key === ' ' ? ' ' : e.code]; if (f) { e.preventDefault(); f(); }
+  if (e.key === 'Enter' && stage.away && !e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName)) { const t = performance.now(); if (t - ent < 650) { e.preventDefault(); ent = 0; const f = $('#fade'); f.style.transitionDuration = '.18s'; f.classList.remove('off'); setTimeout(() => { RE.skip(); stage.step(0); f.classList.add('off'); setTimeout(() => { f.style.transitionDuration = ''; }, 260); }, stage.still ? 0 : 190); return; } ent = t; }
+  if (e.key === 'Escape') { if (stage.cine) stage.film3(false); if (stage.away) RE.back(); sheet(pb, pp, false); sheet(mb, mx, false); if (body.classList.contains('bare')) bare(false); } if (body.classList.contains('intro') || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|BUTTON/.test(e.target.tagName)) return;
+  const f = { ' ': () => timer.toggle(), KeyT: () => P.open('todo'), KeyD: () => P.open('dump'), KeyC: () => P.open('calendar'), KeyH: () => bare(!body.classList.contains('bare')), KeyW: () => toggleWin(), KeyV: () => steady(), KeyK: () => (stage.place?.hearth ? RE.hearth() : RE.water('gaze')), KeyQ: () => RE.water('dip'), KeyJ: () => slow(), KeyO: () => openWide(), KeyG: () => folks(), Digit1: () => travel('ocean'), Digit2: () => travel('cafe'), Digit3: () => travel('onsen'), Digit4: () => travel('hanok'), Digit5: () => travel('matsuri'), Digit6: () => travel('newyork'), Digit7: () => travel('hangang'), Digit8: () => travel('cinema'), KeyM: () => film(), KeyF: () => sit(), KeyR: () => (RE.busy ? RE.back() : RE.go()), KeyL: () => L.toggle(), KeyP: () => MU.w.toggle(), KeyE: () => RE.on && (RE.tray.f ? RE.tray.eat() : RE.open(true)), Digit9: () => travel('pavilion'), KeyB: () => tipSw('bgm'), KeyN: () => tipSw('asmr') }[e.key === ' ' ? ' ' : e.code]; if (f) { e.preventDefault(); f(); }
 });
-$('#fairy').onclick = () => { fairy.poke(); const m = store.minutes(day()), g = S.goal || 100, st = STAGES[stageOf(total())][1], left = store.s.todos.filter((t) => t.day === day() && !t.done).length; say(pickR([`오늘 ${m}분 집중했어요. 목표의 ${Math.min(100, Math.round(m / g * 100))}%예요.`, left ? `남은 할 일은 ${left}개예요. 하나씩 해요.` : '오늘 할 일을 하나만 적어 볼까요?', `저는 지금 ${st}이에요. 같이 공부하면 자라요.`, '쉬고 싶으면 쉬어도 괜찮아요.']), {}); };
+// 요정을 누르면: 어디를, 몇 번, 언제 눌렀는지에 따라 다르게 반응한다
+{ const fb = $('#fairy'); let n = 0, tm, hold, rub = 0, held = false; const h = () => new Date().getHours();
+  const SAY = { wink: ['찡긋! 봤어요?', '방금 윙크한 거 저예요.', '우리 둘만 아는 신호예요.', '잘하고 있어요. 찡긋.'], shy: ['그렇게 빤히 보면 부끄러워요.', '앗, 머리 만졌죠.', '볼이 빨개진 거 노을 때문이에요.'], wow: ['깜짝이야! 저 불렀어요?', '앗, 책 읽다가 놀랐어요.'], tickle: ['간지러워요, 하하!', '거기 말고요, 하하하!'], sulk: ['자꾸 그러면 삐칠 거예요. 1분만요.', '저 말고 책을 봐 주세요. 흥.'], happy: ['오늘 여기 와 줘서 좋아요.', '같이 있으니까 집중이 잘돼요.', '날개가 저절로 파닥거려요!'], sleepy: ['하아암, 늦었네요. 조금만 더 하고 자요.', '눈꺼풀이 무거워요. 우리 물 한 잔 마실까요?'], bow: ['잘 부탁드려요.', '오늘도 수고가 많으세요.'] };
+  const act = (k, o) => { fairy.react(k); say(o || pickR(SAY[k]), { ms: 3400 }); }, info = () => { const m = store.minutes(day()), left = store.s.todos.filter((t) => t.day === day() && !t.done).length, r = L.rate(day()); return pickR([m ? `오늘 ${m}분 앉았어요. 목표의 ${r}%예요.` : '아직 0분이에요. 5분만 같이 앉아 볼까요?', left ? `할 일이 ${left}개 남았어요. 제일 쉬운 것부터 해요.` : '할 일을 하나만 적어 볼까요?', `저는 지금 ${STAGES[stageOf(total())][1]} 단계예요. 같이 앉아 있으면 자라요.`]); };
+  fb.addEventListener('pointerdown', (e) => { held = false; rub = 0; hold = setTimeout(() => { held = true; act('happy', '쓰담쓰담, 기분 좋아요.'); fairy.st.joy = 2.4; }, 520); fb.setPointerCapture(e.pointerId); }); fb.addEventListener('pointermove', (e) => { if (e.buttons && (rub += Math.abs(e.movementX) + Math.abs(e.movementY)) > 130 && !held) { clearTimeout(hold); held = true; act('tickle'); } }); for (const k of ['pointerup', 'pointercancel']) fb.addEventListener(k, () => clearTimeout(hold));
+  fb.onclick = (e) => { if (held) { held = false; return; } n++; clearTimeout(tm); tm = setTimeout(() => { n = 0; }, 6000); const r = fb.getBoundingClientRect(), y = e.clientY ? (e.clientY - r.top) / r.height : .5; if (n > 7) return act('sulk'); if (n > 4) return act('tickle'); if (L.hungry() && n === 1) { fairy.react('shy'); return say('배가 조금 출출해요. 이슬 한 방울만요.', { act: [['먹이 주기', () => L.show()]] }); } if (n === 1) return act('wink'); if (y < .38 && n === 2) return act('shy'); if (n === 2) { fairy.react('wow'); return say(info(), {}); } if (h() >= 23 || h() < 4) return act('sleepy'); act(pickR(['spin', 'happy', 'bow', 'shy']), pickR([info(), ...SAY.happy, ...SAY.bow])); };
+  setInterval(() => { if (!started || moving || stage.cine || stage.away || !$('#bubble').hidden || document.hidden || Math.random() < .5) return; fairy.react(timer.running ? pickR(['wink', 'sleepy', 'happy']) : pickR(['wink', 'shy', 'sleepy', 'bow'])); }, 42000); }
 
 // 일정 알림과 부드러운 복귀 유도
 const told = new Set(); let idleFrom = Date.now(), nudged = false; ['pointerdown', 'keydown'].forEach((k) => addEventListener(k, () => { idleFrom = Date.now(); nudged = false; }));
@@ -161,20 +222,20 @@ setInterval(() => { if (body.classList.contains('intro')) return; if (S.time ===
 
 // ── 루프 ──
 const fb = $('#fairy'), v3 = new THREE.Vector3(); let shown = '';
-stage.hooks.push((dt, t, e) => {
-  fairy.update(dt, t, { mode: stage.peek ? 'sit' : timer.running ? (timer.kind === 'rest' ? 'fly' : 'study') : bub.hidden && Math.sin(t * .11) > -.2 ? 'sit' : 'fly', minutes: total(), mouse: stage.mouse, idle: !timer.running && Date.now() - idleFrom > 9e4, lamp: e.lamp, still: stage.still, kx: Math.max(.36, Math.min(1, innerWidth / innerHeight / 1.45)) });
+stage.env = env; stage.hooks.push((dt, t, e) => {
+  stage.focus = timer.running && timer.kind !== 'rest'; fairy.update(dt, t, { mode: stage.peek ? 'sit' : timer.running ? (timer.kind === 'rest' ? 'fly' : 'study') : bub.hidden && Math.sin(t * .11) > -.2 ? 'sit' : 'fly', minutes: total(), mouse: stage.mouse, idle: !timer.running && Date.now() - idleFrom > 9e4, lamp: e.lamp, still: stage.still, kx: Math.max(.36, Math.min(1, innerWidth / innerHeight / 1.45)) });
   sound.open = stage.open; if (sound.on && Math.abs(sound.open - (sound.lastO ?? -1)) > .01) { sound.lastO = sound.open; sound.apply(); }
-  if (stage.cine) { const d = new THREE.Vector3(.42, -.20 + Math.sin(t * .8) * .06, -1.75).applyQuaternion(stage.cam.quaternion).add(stage.cam.position); fairy.st.lead = d; } else if (fairy.st.lead) { fairy.st.lead = null; }
-  v3.copy(fairy.g.position).project(stage.cam); const x = (v3.x + 1) / 2 * innerWidth, y = (1 - v3.y) / 2 * innerHeight; fb.style.left = x + 'px'; fb.style.top = y + 8 + 'px';
-  if (!bub.hidden) { v3.copy(fairy.st.head).project(stage.cam); const hw = bub.offsetWidth / 2; bub.style.left = Math.max(hw + 10, Math.min(innerWidth - (stage.shiftTo || 0) * 2 - hw - 10, (v3.x + 1) / 2 * innerWidth)) + 'px'; bub.style.top = Math.max(bub.offsetHeight + 90, (1 - v3.y) / 2 * innerHeight - 4) + 'px'; if (performance.now() > bubT) bub.hidden = true; }
+  if (stage.away) { /* 쉬는 동안의 자리는 rest가 정한다 */ } else if (stage.cine) { const d = new THREE.Vector3(.42, -.20 + Math.sin(t * .8) * .06, -1.75).applyQuaternion(stage.cam.quaternion).add(stage.cam.position); fairy.st.lead = fairy.g.parent.worldToLocal(d); } else if (fairy.st.lead) { fairy.st.lead = null; }
+  fairy.g.getWorldPosition(v3).project(stage.cam); const x = (v3.x + 1) / 2 * innerWidth, y = (1 - v3.y) / 2 * innerHeight; fb.style.left = x + 'px'; fb.style.top = y + 8 + 'px';
+  if (!bub.hidden) { fairy.g.parent.localToWorld(v3.copy(fairy.st.head)).project(stage.cam); const hw = bub.offsetWidth / 2; bub.style.left = Math.max(hw + 10, Math.min(innerWidth - (stage.shiftTo || 0) * 2 - hw - 10, (v3.x + 1) / 2 * innerWidth)) + 'px'; bub.style.top = Math.max(bub.offsetHeight + 90, (1 - v3.y) / 2 * innerHeight - 4) + 'px'; if (performance.now() > bubT) bub.hidden = true; }
 });
 function draw3(dt) { stage.step(dt); stage.render(); }
-let last = 0, paused = false; const loop = (ts) => { requestAnimationFrame(loop); if (paused || moving) { last = ts; return; } const ms = ts - last; last = ts; timer.tick(); const k = timer.text() + timer.running; if (k !== shown) { shown = k; drawTimer(); if (timer.running) document.title = `${timer.text()} 창가 작업실`; else document.title = '창가 작업실'; } draw3(Math.min(.05, ms / 1000)); stage.measure(ms); };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) timer.tick(); }); setInterval(() => { if (document.hidden) timer.tick(); }, 1000);
+let last = 0, paused = false; const loop = (ts) => { requestAnimationFrame(loop); if (paused || moving) { last = ts; return; } if (ts - last < 12) return; const ms = ts - last; last = ts; timer.tick(); const k = timer.text() + timer.running; if (k !== shown) { shown = k; drawTimer(); if (timer.running) document.title = `${timer.text()} 창가 작업실`; else document.title = '창가 작업실'; } draw3(Math.min(.05, ms / 1000)); stage.measure(ms); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) timer.tick(); }); setInterval(() => { if (document.hidden || !started || moving) timer.tick(); }, 1000);
 
 // ── 시작 ──
-if (S.still) stage.still = true; quality(); $('#pick').append(...Object.entries(PLACES).map(([k, v]) => { const i = el('input', { type: 'radio', name: 'place', value: k }); i.checked = k === S.place; i.onchange = () => travel(k); return el('label', {}, i, el('img', { src: `${window.CHANGGA.assets}img/${k}.jpg`, alt: '', width: 176, height: 110 }), el('span', { text: v[0] })); }));
-$('#enter').onclick = async () => { body.classList.remove('intro'); toggleWin(true); stage.view.dolly = 1; await sound.start(); idleFrom = Date.now(); setTimeout(() => say(timer.running ? '다시 왔네요. 이어서 해요.' : '어서 와요. 시작이 어려우면 5분만 해 봐요.', { ms: 7000 }), 2200); };
-window.__changga = { stage, env, fairy, timer, store, say, travel, apply, S, sound, toggleWin, pause: (v) => { paused = v; }, frame: draw3 };
-await document.fonts?.ready; await travel(S.place, true); drawTimer(); requestAnimationFrame(loop);
+if (S.still) stage.still = true; steady(!!S.steady, true); slow(!!S.slow, true); const gpu = softwareGL(stage.r); if (gpu.soft && S.q == null) S.qAuto = 0; quality(); body.classList.toggle('lite', stage.q < 2); home({ root: $('#hello'), places: PLACES, store, now: { day }, rate: L.rate, fairy: () => (PIXIE.has(S.fairy) ? S.fairy : 'blossom'), onPick: (k) => { choose(k); $('#enter').click(); } });
+$('#enter').onclick = async () => { if (started) return; started = true; const au = sound.start(); body.classList.remove('intro'); await travel(S.place, true); $('#poster').hidden = true; drawTimer(); requestAnimationFrame(loop); toggleWin(true); stage.view.dolly = 1; await au; idleFrom = Date.now(); if (gpu.soft) setTimeout(() => say('브라우저의 하드웨어 가속이 꺼져 있어 느려요. 브라우저 설정에서 "가능한 경우 그래픽 가속 사용"을 켜고 다시 시작해 주세요.', { ms: 16000 }), 9500); setTimeout(() => say(timer.running ? '다시 왔네요. 이어서 해요.' : '어서 와요. 시작이 어려우면 5분만 해 봐요.', { ms: 7000 }), 2200); };
+window.__changga = { gpu, stage, env, fairy, timer, store, say, travel, sit, seatFairy, L, MU, RE, apply, S, sound, toggleWin, pause: (v) => { paused = v; }, frame: draw3 };
+choose(S.place); body.classList.add('ready');
 Promise.all([document.fonts?.load('700 40px "Gowun Batang"', '0123'), document.fonts?.load('400 40px "Gowun Dodum"', '오늘')]).then(drawTimer).catch(() => {});

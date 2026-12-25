@@ -21,7 +21,7 @@ export function panels({ say, focusTodo }) {
     goal.replaceChildren(el('b', { text: `오늘 ${m}분 집중` }), el('div', { class: 'meter' }, bar), el('span', { class: 'step' }, el('button', { type: 'button', 'aria-label': '목표 10분 줄이기', text: '−', onclick: step(-10) }), el('span', { text: `목표 ${g}분` }), el('button', { type: 'button', 'aria-label': '목표 10분 늘리기', text: '+', onclick: step(10) })));
     tn.textContent = list.length ? '하나만 골라 ‘지금’을 누르면 노트북 화면에 떠요.' : '가장 작은 일 하나만 적어 보세요. 5분이면 끝나는 것도 좋아요.';
     tl.replaceChildren(...list.map((t) => el('li', { class: t.done ? 'done' : '' },
-      el('input', { type: 'checkbox', checked: t.done, 'aria-label': `${t.text} 완료`, onchange: (e) => { store.patch('todos', t.id, { done: e.target.checked }); if (e.target.checked) { const left = store.s.todos.filter((x) => x.day === today && !x.done).length; say(left ? '하나 끝냈어요! 잘하고 있어요.' : '오늘 할 일을 다 했어요. 수고했어요!', { cheer: true }); if (cur === t.id) store.set({ now: null }); } } }),
+      el('input', { type: 'checkbox', checked: t.done, 'aria-label': `${t.text} 완료`, onchange: (e) => { store.patch('todos', t.id, { done: e.target.checked }); if (e.target.checked) { const left = store.s.todos.filter((x) => x.day === today && !x.done).length; if (left) say('하나 끝냈어요! 잘하고 있어요.', { cheer: true }); else document.dispatchEvent(new CustomEvent('changga:alldone')); if (cur === t.id) store.set({ now: null }); } } }),
       el('span', { text: t.text }), !t.done && el('button', { type: 'button', class: 'now', 'aria-pressed': String(cur === t.id), text: '지금', onclick: () => { store.set({ now: cur === t.id ? null : t.id }); focusTodo(); } }),
       el('button', { type: 'button', class: 'x', 'aria-label': `${t.text} 지우기`, onclick: () => store.del('todos', t.id) }, svg(X)))));
   };
