@@ -31,8 +31,8 @@ export function build({ screenTex }) {
   // 창 위 상부 살
   rbox(7.5, .05, .36, .012, oak, 0, .60, .16, room);
   // 창가 바 테이블
-  const T = .80; rbox(6.6, .06, .74, .02, oak, 0, T - .03, 1.55, room);
-  for (const x of [-3, 0, 3]) box(.05, .75, .5, black, x, .37, 1.55, room);
+  const T = .80; rbox(6.6, .06, .74, .02, oak, 0, T - .03, 1.55, room).userData.keep = 1;
+  for (const x of [-3, 0, 3]) box(.05, .75, .5, black, x, .37, 1.55, room).userData.keep = 1;
   laptop(room, -.40, T, 1.50, .28, screenTex, 1.02); openBook(room, .13, T, 1.72, -.12, .96);
   // 라떼
   latteSet(room, .45, T + .001, 1.47, -.55).add(makeSteam({ count: 8, area: [.028, .028], height: .20, size: .07, speed: .2, alpha: .16, origin: [0, .066, 0] }));
@@ -79,6 +79,11 @@ export function build({ screenTex }) {
   shop(out, bag, { x: 8.95, y: Y0, z: FZ, w: 6.7, h: 5.6, wall: bk('#c4ab8e', '#a98f72', '#d9ccb9'), kind: 'coffee', sign: { t: 'halmo coffee', sub: '한남동 로스터리', px: 110, w: 700 }, trim: '#232424', door: -1 });
   shop(out, bag, { x: 15.6, y: Y0, z: FZ, w: 6.3, h: 8.2, wall: pw('#b8b9b2'), kind: 'flower', awn: '#b8604a', sign: { t: '꽃집 은방울', w: 700, sp: 10 }, trim: '#3c4440' });
   shop(out, bag, { x: 22.4, y: Y0, z: FZ, w: 7.0, h: 5.5, wall: pw('#dccbb1'), kind: 'ceramic', sign: { t: '결 세라믹' }, trim: '#4a3a2e' }); shop(out, bag, { x: -22.6, y: Y0, z: FZ, w: 7.2, h: 5.6, wall: bk('#8d5340', '#744235', '#b0a08f'), kind: 'ceramic', sign: { t: '손끝 공방' }, trim: '#2b2a29' });
+  // 거리의 양 끝: 건너편으로 가게가 이어지고, 우리 카페 옆으로도 이웃 가게가 늘어선다
+  shop(out, bag, { x: 29.4, y: Y0, z: FZ, w: 6.8, h: 8.1, wall: bk('#a9654c', '#8a4e3b', '#c4b5a4'), kind: 'books', awn: '#3b5568', sign: { t: '필름 사진관', w: 700 }, trim: '#2b2a29' }); shop(out, bag, { x: -29.6, y: Y0, z: FZ, w: 6.6, h: 8.2, wall: pw('#d8cbb6'), kind: 'flower', awn: '#7d8f6a', sign: { t: '초록 식물점', w: 700 }, trim: '#3a4038', door: -1 });
+  const nearG = new THREE.Group(); nearG.rotation.y = Math.PI; out.add(nearG); const bag2 = makeBag(nearG), NZ = .74;
+  shop(nearG, bag2, { x: -7.75, y: Y0, z: NZ, w: 6.7, h: 5.7, wall: pw('#ddd0bb'), kind: 'flower', awn: '#c07a5c', sign: { t: '소소 꽃방', w: 700 }, trim: '#3c4440' }); shop(nearG, bag2, { x: -14.7, y: Y0, z: NZ, w: 6.9, h: 8.2, wall: bk('#b9836a', '#9c6a53', '#cdbfae'), kind: 'ceramic', sign: { t: '그릇 가게 담', w: 700 }, trim: '#2b2a29', door: -1 });
+  shop(nearG, bag2, { x: 7.75, y: Y0, z: NZ, w: 6.7, h: 5.6, wall: bk('#8f6a55', '#765443', '#bfb0a0'), kind: 'books', awn: '#40605a', sign: { t: '레코드 숲', w: 700 }, trim: '#2f3a36', door: -1 }); shop(nearG, bag2, { x: 14.7, y: Y0, z: NZ, w: 6.9, h: 8.1, wall: pw('#c9cac3'), kind: 'clothes', sign: { t: '느린 옷장', w: 700 }, trim: '#4a3a2e' });
   // 거리 살림: 화분, 노천 자리, 자전거, 벤치, 입간판
   for (const [x, z, k, s, c] of [[-11.7, -14.6, 1, 1.0, '#a7644a'], [-11.2, -14.35, 2, 1.0], [-5.9, -14.55, 0, 1.15], [-4.85, -14.6, 3, 1.0, '#7d8580'], [.95, -14.55, 2, 1.1, '#a7644a'], [1.45, -14.4, 1, 1.0], [5.9, -14.55, 1, 1.15, '#3c3f40'], [12.1, -14.6, 0, 1.2], [13.0, -14.3, 2, 1.1], [13.6, -14.0, 2, .9, '#7d8580'], [14.2, -14.3, 3, 1], [18.4, -14.4, 2, 1.1], [-3.0, -2.55, 0, .9], [3.6, -2.5, 2, .95]]) planter(out, x, Y0, z, k, s, c);
   const seats = [[8.6, -13.75, .3], [10.9, -13.8, -.2], [-7.4, -13.75, .15]]; seats.forEach(([x, z, r]) => terrace(out, x, Y0, z, r)); bicycle(out, -.55, Y0, -13.95, .06, '#5f8a80'); bicycle(out, 2.75, Y0, -12.6, .25, '#c9604a', .10);
@@ -98,9 +103,15 @@ export function build({ screenTex }) {
   const tw = new THREE.Group(); tw.position.set(44, 49, -300); tw.scale.setScalar(.86); out.add(tw); const twm = outdoor(std('#dfe3e4', .6), { snow: 0 }); cyl(2.2, 3.4, 30, twm, 0, 14, 0, tw); cyl(5.4, 3.6, 5, twm, 0, 31, 0, tw); const twl = cyl(5.5, 5.5, 2.4, new THREE.MeshBasicMaterial({ color: '#7fc4ff' }), 0, 34.6, 0, tw); cyl(4.6, 5, 2.4, twm, 0, 37, 0, tw); cyl(.5, 1.2, 26, outdoor(std('#c9584a', .6), { snow: 0 }), 0, 51, 0, tw); const tip = ball(.8, new THREE.MeshBasicMaterial({ color: '#ff4a3a' }), 0, 64.5, 0, tw, 10);
   // 계단길 옆 담장과 난간, 담쟁이
   for (const s of [-1, 1]) { for (let i = 0; i < 7; i++) box(.24, 1.5, 2.9, outdoor(brick('#a4684f', '#875240', '#bdae9c', [1, .6])), 3.6 + s * 1.86, G + .75 + i * .56, -16.6 - i * 2.8, out); tube([[3.6 + s * 1.5, G + 1.15, -15.3], [3.6 + s * 1.5, G + 5.0, -34]], .022, std('#2a2b2c', .5, .5), out, 4); const iv = []; for (let i = 0; i < 700; i++) { const t = rnd() ** 1.4; iv.push([3.6 + s * (1.70 + rnd() * .03), G + 1.62 + t * 3.8 - rnd() ** 1.6 * 1.1, -15.4 - t * 19, .10, .11, .1, -s * 1.57 + (rnd() - .5), rnd() - .5, rnd() * 6, ['#5d7d46', '#8a6a3c', '#a8553a', '#74904f'][i & 3]]); } inst(new THREE.CircleGeometry(1, 5), outdoor(std('#fff', .8, 0, { side: THREE.DoubleSide }), { wind: .02 }), iv, out); }
+  // 멀리 이어지는 골목: 낮은 건물, 뒷골목 집들, 거리 끝을 막아 서는 큰길 건물, 양옆 산줄기
+  { const bs = [], tp = [], WC = ['#d9cdbb', '#b9765c', '#cfc8ba', '#a8a79e', '#8f5a47', '#e2d9c9', '#c3a688'], add = (x, z, w, h, d) => { bs.push([x, G + h / 2, z, w, h, d, 0, 0, 0, WC[rnd() * 7 | 0]]); tp.push([x, G + h + .10, z, w + .34, .22, d + .34, 0, 0, 0, ['#8d8d86', '#6b6f73', '#7d8580'][rnd() * 3 | 0]]); if (rnd() > .4) tp.push([x + (rnd() - .5) * w * .5, G + h + .85, z + (rnd() - .5) * d * .4, 1.6, 1.4, 1.5, 0, 0, 0, '#a9a89f']); };
+    for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) { add(s * (36.7 + i * 7), FZ - 3.6, 6.7, [8.4, 5.8, 11.2, 8.6, 6.2][i], 7); add(s * (21.8 + i * 7), 4.3, 6.7, [5.8, 11.0, 8.3, 5.9, 8.8][i], 7); } for (let i = 0; i < 12; i++) add(s * (71 + (i % 2) * 6), -46 + i * 8.2, 7.6, 9 + rnd() * 8, 7.4); for (let i = 0; i < 46; i++) add(s * (8 + rnd() * 86), 14 + rnd() * 70, 6 + rnd() * 4, 5 + rnd() * 8, 6 + rnd() * 3); }
+    inst(new THREE.BoxGeometry(1, 1, 1), outdoor(std('#fff', .85), { windows: .75, cell: [2.1, 2.8], lit: .46, fx: 'diffuseColor.rgb*=.80+.30*vn(vec2(vWp.x*2.+vWp.z,vWp.y*.7));' }), bs, out); inst(new THREE.BoxGeometry(1, 1, 1), outdoor(std('#fff', .9)), tp, out);
+    const gd = mesh(new THREE.PlaneGeometry(520, 260), outdoor(std('#6f6d66', 1)), 0, G - .12, 92, out, false); gd.rotation.x = -Math.PI / 2; for (const s of [-1, 1]) { const q = mesh(new THREE.PlaneGeometry(420, 60), gd.material, s * 280, G - .12, -20, out, false); q.rotation.x = -Math.PI / 2; }
+    for (const s of [-1, 1]) { const rg = new THREE.PlaneGeometry(700, 1, 120, 1), a = rg.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i); a.setY(i, a.getY(i) > 0 ? 16 + 14 * Math.exp(-(((x + 90 * s) / 80) ** 2)) + 9 * Math.exp(-(((x - 110) / 60) ** 2)) + Math.sin(x * .07) * 1.5 + rnd() * .8 : -20); } const m = mesh(rg, outdoor(std('#56665a', 1), { snow: 0 }), s * 290, 0, 0, out, false); m.rotation.y = -s * Math.PI / 2; } }
   // 가로수
   const leafC = ['#a3a04c', '#c2ab4b', '#8c9a4e', '#d4b04e', '#7a8c48', '#c98f42'];
-  for (const [x, z, h] of [[-12.2, -12.0, 5.0], [-5.3, -12.0, 4.7], [6.0, -12.0, 4.8], [12.4, -12.0, 5.1], [19, -12, 4.8], [-19, -12, 5], [-5.9, -2.2, 4.4], [6.2, -2.2, 4.4]]) { lushTree(out, { x, y: G + .1, z, h, r: h * .36, n: 3600, cols: leafC, leaf: .118, clumps: 19, bare: .46 }); box(.95, .03, .95, std('#3b3c3e', .6, .4), x, G + .15, z, out); }
+  for (const [x, z, h] of [[-12.2, -12.0, 5.0], [-5.3, -12.0, 4.7], [6.0, -12.0, 4.8], [12.4, -12.0, 5.1], [19, -12, 4.8], [-19, -12, 5], [26, -12, 4.9], [-26, -12, 5], [33, -12, 4.8], [-33, -12, 4.7], [40, -12, 5], [-40, -12, 5], [-13.0, -2.2, 4.5], [13.4, -2.2, 4.6], [20.5, -2.2, 4.4], [-20.5, -2.2, 4.4], [28, -2.2, 4.6], [-28, -2.2, 4.6], [-5.9, -2.2, 4.4], [6.2, -2.2, 4.4]]) { lushTree(out, { x, y: G + .1, z, h, r: h * .36, n: Math.abs(x) > 22 ? 1300 : Math.abs(x) > 13 && z > -5 ? 2000 : 3600, cols: leafC, leaf: .118, clumps: 19, bare: .46 }); box(.95, .03, .95, std('#3b3c3e', .6, .4), x, G + .15, z, out); }
   // 가로등
   const post = []; for (const x of [-11, -3.4, 1.7, 9.6, 17]) { cyl(.045, .06, 4.1, black, x, G + 2.1, -11.8, out, 10); box(.7, .05, .06, black, x + .3, G + 4.1, -11.8, out); post.push([x + .6, G + 4.02, -11.8, .13, .06, .1]); const l = new THREE.PointLight('#ffbd7d', 1, 9, 2); l.position.set(x + .6, G + 3.8, -11.8); if (x > -6 && x < 11) { out.add(l); pend.push(l); l.userData.k = 3.2; } }
   const postM = new THREE.MeshBasicMaterial({ color: '#ffd09a' }); inst(new THREE.SphereGeometry(1, 12, 8), postM, post, out);
@@ -111,7 +122,7 @@ export function build({ screenTex }) {
   const UC = ['#c8463a', '#e2c055', '#4a7a8a', '#efe8da', '#2f3a4a', '#8fae8a', '#d98fa0'], W = [...Array(12)].map((_, i) => ({ d: i % 2 ? 1 : -1, z: i < 9 ? -12.75 - (i % 4) * .27 : -1.7 - (i % 2) * .3, o: i * 4.7, v: .92 + (i % 4) * .11, s: .94 + rnd() * .11, ph: rnd() * 6, w: 1 })), Q = seats.flatMap(([x, z, r], i) => [-1, 1].filter((s) => i || s > 0 || 1).map((s) => ({ x: x + Math.cos(r) * s * .60, z: z - Math.sin(r) * s * .60, a: r - s * Math.PI / 2, ph: rnd() * 6, s: .97, q: s })));
   const PP = [...W, ...Q, { k: 1, x: -8.6, z: -17.6, a: .1, y: .06 }, { k: 1, x: 10.4, z: -18.2, a: -.2, y: .06 }, { k: 1, x: -3.4, z: -17.1, a: 2.4, y: .06 }, { k: 1, x: 15.2, z: -17.4, a: .3, y: .06 }].map((p) => ({ ph: 1, s: 1, ...p })), folk = makePeople(PP.map((p, i) => ({ ...outfit(i % 5 === 3 ? 'casual' : 'winter', rnd), s: p.s })), out, { q: .46 }), ug = umbrellaGeo(), um = inst(ug, outdoor(std('#fff', .6, 0, { side: THREE.DoubleSide }), { snow: .4 }), W.map((_, i) => [0, -90, 0, .60, .60, .60, 0, 0, 0, UC[i % 7]]), out, true), us = inst(new THREE.CylinderGeometry(.008, .008, 1, 6), black, W.map(() => [0, -90, 0]), out), o3 = new THREE.Object3D();
   const people = (t) => { const rain = U.uRain.value > .25 || U.uSnow.value > .5; PP.forEach((p, i) => { if (p.w) { const x = (((t * p.v + p.o) % 48) - 24) * p.d, f = t * p.v * POSE.rate(p.v, 0, p.s) + p.ph; folk.set(i, x, Y0, p.z, p.d * Math.PI / 2, POSE.walk(f, p.v, { phone: i % 6 === 2 && !rain, umb: rain }), { dy: POSE.bob(f) }); const Y = rain ? Y0 + 1.80 * p.s + Math.sin(f * 2) * .012 : -90; o3.position.set(x + p.d * .12, Y + .16, p.z + p.d * .10); o3.rotation.set(0, i, .05); o3.scale.setScalar(.60); o3.updateMatrix(); um.setMatrixAt(i, o3.matrix); o3.position.y = Y - .22; o3.scale.set(1, .72, 1); o3.updateMatrix(); us.setMatrixAt(i, o3.matrix); } else if (p.q) { if (rain) folk.hide(i); else folk.set(i, p.x, Y0, p.z, p.a, POSE.chair(t, p.ph, { sip: i % 2, cross: i % 3 === 0 }), { dy: -.40 }); } else folk.set(i, p.x, Y0 + p.y, p.z, p.a, POSE.stand(t, p.ph + i, { look: i % 2, bow: 1 })); }); folk.done(); um.instanceMatrix.needsUpdate = us.instanceMatrix.needsUpdate = true; };
-  um.userData.folk = us.userData.folk = true; bag.flush();
+  um.userData.folk = us.userData.folk = true; bag.flush(); bag2.flush();
 
   // ── 크리스마스 ───────────────────────
   // 돌아보면: 카페 안쪽. 긴 벤치와 둥근 탁자, 원두 선반, 포스터, 늘어뜨린 등
@@ -125,7 +136,7 @@ export function build({ screenTex }) {
   for (const [a, b] of [[[-11, G + 4.3, -11.8], [-5, G + 4.3, -11.8]], [[-5, G + 4.3, -11.8], [2, G + 4.3, -11.8]], [[2, G + 4.3, -11.8], [10.5, G + 4.3, -11.8]], [[10.5, G + 4.3, -11.8], [17, G + 4.3, -11.8]]]) bulbs(xmas, [a, b], 22, ['#ffd28e', '#ff7f66', '#9fd3ff', '#ffe9b8'], .045, .5);
 
   return {
-    id: 'cafe', scene, room, xmas, win,
+    id: 'cafe', scene, room, xmas, win, near: nearG,
     walk: { n: '창가에서 쉬기', at: '창가 바 자리', path: [[0, 1.46, 3.18], [-.95, 1.5, 2.7], [-1.1, 1.45, 1.6], [-.5, 1.32, 1.0], [-.1, 1.26, .86]], look: [[.12, 1.22, -2], [-.8, 1.2, -4], [-.6, 1.1, -6], [0, .6, -9], [0, .35, -12]], dur: 5.5 },
     cam: { pos: [0, 1.46, 3.18], look: [.12, 1.22, 0], fov: 48, range: [.5, .18] },
     fairy: { home: [.72, T, 1.66], fly: [.9, 1.40, 1.2], s: 1 },
@@ -133,7 +144,7 @@ export function build({ screenTex }) {
     precip: { min: new THREE.Vector3(-13, G, -20), max: new THREE.Vector3(13, 8, -.35) }, shadow: 11, env: .30, center: [0, -1, -3.5],
     update(dt, t, e, st) {
       const L = Math.max(.22, e.lamp); pend.forEach((l) => { l.intensity = l.userData.k ? e.lamp * l.userData.k : L * 1.15; }); opal.emissiveIntensity = .35 + L * 1.5;
-      U.uShop.value = e.lamp * .80; bag.signs.forEach((m) => { m.emissiveIntensity = .06 + e.lamp * 1.5; });
+      U.uShop.value = e.lamp * .80; [...bag.signs, ...bag2.signs].forEach((m) => { m.emissiveIntensity = .06 + e.lamp * 1.5; });
       lanM.color.set('#ffb768').multiplyScalar(.5 + e.lamp * 2); postM.color.copy(lanM.color); twl.material.color.set('#6fb8ff').multiplyScalar(.6 + e.night * 2.4); tip.material.color.set('#ff4433').multiplyScalar(.5 + e.night * 3 * (.5 + .5 * Math.sin(t * 2)));
       lit.forEach(([m, c, k]) => m.color.set(c).multiplyScalar(.7 + e.lamp * k));
       vinyl.rotation.z = -t * (st.playing ? 3.5 : 0);

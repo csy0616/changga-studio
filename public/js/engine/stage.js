@@ -97,9 +97,9 @@ export class Stage {
   /** 처음 보이는 물건의 셰이더를 뒤에서 미리 만들어, 나타나는 순간 멈칫하지 않게 한다 */
   async prewarm(o) { try { const r = this.r, old = r.getRenderTarget(); r.setRenderTarget(this.comp.renderTarget1); const q = r.compileAsync(o, this.cam, this.place.scene); r.setRenderTarget(old); await Promise.race([q, new Promise((d) => setTimeout(d, 4000))]); } catch { /* 준비를 못 해도 그리는 데는 문제없다 */ } }
   /** 마시는 빠르기: 온천과 고궁, 정자에서는 차를 더 느긋하게 */
-  get pace() { return { onsen: 1.75, hanok: 1.75, pavilion: 1.75 }[this.place?.id] || 1.4; }
+  get pace() { return { onsen: 1.85, hanok: 1.75, pavilion: 1.75 }[this.place?.id] || 1.15; }
   /** 먹는 빠르기 */
-  get relish() { return ['onsen', 'hanok', 'pavilion'].includes(this.place?.id) ? 1.3 : 1; }
+  get relish() { return { onsen: 1.62, hanok: 1.3, pavilion: 1.3 }[this.place?.id] || 1; }
   /** 영화 모드: 창밖으로 날아갔다 돌아오는 카메라 */
   film3(on = true, key = 'cine') { const c = this.place[key] || this.place.cine; if (!on || !c) { if (this.cine) { this.cine = null; this.view.dolly = .6; this.onCine?.(false); } return; } this.cine = { t: 0, c, p: curve(c.pos), l: curve(c.look), hit: false, from: this.openTo }; this.openTo = 1; this.open = Math.max(this.open, .85); this.onCine?.(true); }
   jump(hour, wx) { this.hourTo = hour; env.hour = hour; if (wx) { this.wx = wx; Object.assign(this.w, WX[wx]); U.uSnowAcc.value = WX[wx].snow; U.uWet.value = WX[wx].rain; } }
@@ -110,7 +110,7 @@ export class Stage {
     // 시간은 가까운 방향으로 흘러가며 해가 실제로 움직인다
     let d = this.hourTo - env.hour; if (d > 12) d -= 24; if (d < -12) d += 24; setSky(env.hour + d * (1 - Math.exp(-dt * 1.15)), w.over * (p.over ?? 1));
     this.open = damp(this.open, this.openTo, 2.2, dt);
-    { const to = this.wideTo && !this.out && !this.away ? 1 : 0, u0 = this.wideU || 0; if (to !== u0 || this.wideAt !== p) { const L = to || u0 > 0 || p.parts ? this.split() : []; const u = this.wideU = this.wideAt !== p || this.still ? to : to > u0 ? Math.min(1, u0 + dt / 2.6) : Math.max(0, u0 - dt / 2.2); this.wideAt = p; for (const a of L) { const q = THREE.MathUtils.clamp((u - a.d) / .84, 0, 1), s = q < .5 ? 4 * q * q * q : 1 - (-2 * q + 2) ** 3 / 2; a.w.position.copy(a.dir).multiplyScalar(s); a.w.visible = q < .985; } this.xm?.(); if (u !== u0) { this.fresh = u === to || frame.id % 6 === 0; this.fillKey = -1; } } }
+    { const to = this.wideTo && !this.out && !this.away ? 1 : 0, u0 = this.wideU || 0; if (to !== u0 || this.wideAt !== p) { const L = to || u0 > 0 || p.parts ? this.split() : []; const u = this.wideU = this.wideAt !== p || this.still ? to : to > u0 ? Math.min(1, u0 + dt / 2.6) : Math.max(0, u0 - dt / 2.2); this.wideAt = p; if (p.near) p.near.visible = u < .35; for (const a of L) { const q = THREE.MathUtils.clamp((u - a.d) / .84, 0, 1), s = q < .5 ? 4 * q * q * q : 1 - (-2 * q + 2) ** 3 / 2; a.w.position.copy(a.dir).multiplyScalar(s); a.w.visible = q < .985; } this.xm?.(); if (u !== u0) { this.fresh = u === to || frame.id % 6 === 0; this.fillKey = -1; } } }
     const s = this.sun, e = env; s.color.copy(e.lightCol); s.intensity = e.sunInt; s.position.copy(e.lightDir).multiplyScalar(36).add(s.target.position);
     this.hemi.color.copy(e.ambCol).lerp(WHITE, .45 * (1 - e.night)); this.hemi.groundColor.set('#a58a6c').lerp(GROUND, (1 - e.night) * (1 - Math.min(1, e.lamp * 1.4)) * .4).multiplyScalar(.5); this.hemi.intensity = .05 + e.amb * .72; this.fill.color.copy(e.ambCol).lerp(WHITE, .5 * (1 - e.night)); this.fill.intensity = e.amb * 19 * (1 - e.night * .62);
     p.scene.fog.color.copy(U.uFogCol.value); p.fogBase ??= p.scene.fog.density; p.scene.fog.density = p.fogBase * (1 + w.over * 1.6 + w.snow * 1.2);
@@ -121,7 +121,8 @@ export class Stage {
     // 카메라: 숨쉬듯 흔들리고, 마우스를 따라 앞뒤 사물이 서로 다르게 움직인다
     const v = this.view, c = this.spot.cam, calm = this.steady || this.focus, sl = this.slow ? 1 : 0, k = this.still || calm ? 0 : sl ? .35 : 1, mk = k * .34, vd = sl ? 1.15 : 3.6; v.x = damp(v.x, this.mouse.x * mk, sl ? .5 : 1.2, dt); v.y = damp(v.y, this.mouse.y * mk, sl ? .5 : 1.2, dt); v.yaw = damp(v.yaw, v.yawTo, vd, dt); v.pitch = damp(v.pitch, v.pitchTo, vd, dt); v.dolly = damp(v.dolly, 0, 1.25, dt); if (Math.abs(v.zoom - v.zoomTo) > .0005) { v.zoom = damp(v.zoom, v.zoomTo, vd, dt); this.lens(); }
     this.cam.position.set(c.pos[0] + v.x * c.range[0] + Math.sin(t * .21) * .02 * k, c.pos[1] + v.y * c.range[1] + Math.sin(t * .33) * .012 * k, c.pos[2] + v.dolly * v.dolly * 1.1 * k);
-    const L = new THREE.Vector3(c.look[0] + v.x * c.range[0] * .30, c.look[1] + v.y * .05, c.look[2]).sub(this.cam.position); L.applyAxisAngle(new THREE.Vector3(0, 1, 0), v.yaw); L.applyAxisAngle(new THREE.Vector3(Math.cos(v.yaw), 0, -Math.sin(v.yaw)), v.pitch); this.cam.lookAt(L.add(this.cam.position));
+    const L = new THREE.Vector3(c.look[0] + v.x * c.range[0] * .30, c.look[1] + v.y * .05, c.look[2]).sub(this.cam.position); L.applyAxisAngle(new THREE.Vector3(0, 1, 0), v.yaw); L.applyAxisAngle(new THREE.Vector3(Math.cos(v.yaw), 0, -Math.sin(v.yaw)), v.pitch); if (this.place.turn > 3 && !this.out) { const b = THREE.MathUtils.smoothstep(Math.abs(v.yaw), .5, 2.3); this.cam.position.z -= 1.5 * b; this.cam.position.y += .30 * b; } // 뒤를 볼 때는 책상 앞으로 몸을 빼서 방이 한눈에 들어오게
+    this.cam.lookAt(L.add(this.cam.position));
     // 옷장을 열면 친구 앞으로 다가간다
     this.near = damp(this.near || 0, this.peek ? 1 : 0, 3.2, dt); if (this.peek) this.peekAt = this.peek; if (this.near > .002 && this.peekAt) { const n = this.near * this.near * (3 - 2 * this.near), q = this.cam.quaternion.clone(), f = this.peekAt, tall = this.cam.aspect < 1 ? .82 : .60; this.cam.position.lerp(PK.set(f.x + v.x * .10, f.y + .16 + v.y * .03, f.z + tall), n); PC.position.copy(this.cam.position); PC.lookAt(f.x, f.y + .125, f.z); this.cam.quaternion.copy(q).slerp(PC.quaternion, n); }
     if (this.at) { this.cam.position.applyMatrix4(this.at.matrixWorld); this.cam.quaternion.premultiply(this.at.quaternion); }

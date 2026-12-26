@@ -30,8 +30,8 @@ export function build({ screenTex }) {
   const cove = mesh(new THREE.PlaneGeometry(7.6, .05), new THREE.MeshBasicMaterial({ color: '#ffcf96' }), 0, 2.79, .78, room, false); cove.rotation.x = Math.PI / 2;
   const frame = std('#34302b', .36, .72);
   const win = slidingWindow({ xs: [-2.66, 0, 2.66], w: 2.7, h: 2.68, y: 1.42, frame, bar: .052, parent: room, moving: [[1, 2.35]] });
-  // 원목 창턱과 옆 벽 마감
-  rbox(8.1, .035, .34, .01, walnut, 0, .035, .22, room); for (const x of [-4.02, 4.02]) rbox(.04, 2.8, .26, .008, walnut, x, 1.42, .15, room);
+  // 원목 창턱과 옆 벽 마감. 벽면(±4.0)보다 조금 앞에 둔다: 같은 면에 겹치면 깜빡인다
+  rbox(8.1, .035, .34, .01, walnut, 0, .035, .22, room); for (const x of [-3.985, 3.985]) rbox(.04, 2.8, .26, .008, walnut, x, 1.42, .15, room);
   box(8.1, .11, .16, std('#d8d1c4', .8), 0, 2.80, .26, room);
   box(8.2, .09, .22, std('#3a3936', .4, .6), 0, .03, 0, room);
   // 발코니 난간
