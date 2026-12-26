@@ -19,5 +19,9 @@ export const store = {
   /** 미뤄 둔 저장을 바로 끝낸다 (화면을 떠나기 전) */
   async flush() { clearTimeout(this.w); try { await call('PUT', '/settings', s.settings); } catch { /* 다음에 다시 저장된다 */ } },
   temp(k, v) { if (v === undefined) return local[k]; local[k] = v; keep(); },
-  minutes(d) { return s.sessions.filter((x) => !d || x.day === d).reduce((a, x) => a + x.minutes, 0); },
+  /** 지금 재고 있는 시간. 시계가 채운다 */
+  live: () => ({ d: '', m: 0, n: 0 }),
+  /** 집중한 분: 끝낸 기록에 지금 앉아 있는 시간까지 더한다 */
+  minutes(d) { const v = this.live(); return s.sessions.filter((x) => !d || x.day === d).reduce((a, x) => a + x.minutes, 0) + (!d || v.d === d ? v.m : 0); },
+  sits(d) { const v = this.live(); return s.sessions.filter((x) => x.day === d).length + (v.d === d ? v.n : 0); },
 };
