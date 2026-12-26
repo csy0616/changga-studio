@@ -7,6 +7,7 @@ export const STAGES = [[0, '씨앗'], [60, '새싹'], [300, '꽃봉오리'], [90
 export const stageOf = (min) => STAGES.reduce((a, s, i) => (min >= s[0] ? i : a), 0);
 const V = () => new THREE.Vector3(), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
+const E3 = new THREE.Vector3(), Q3 = new THREE.Quaternion();
 export function makeFairy() {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const made = new Map(); let cur = null, kind = '', worn = '';
   const book = new THREE.Group(); body.add(book); for (const s of [-1, 1]) { const c = mesh(new THREE.BoxGeometry(.42, .54, .03), std('#3f7477', .6), s * .205, 0, 0, book); c.rotation.y = -s * .26; const p = mesh(new THREE.BoxGeometry(.39, .50, .045), std('#fbf5e6', .9), s * .200, 0, .028, book); p.rotation.y = -s * .26; } book.rotation.x = -.62;
@@ -30,7 +31,7 @@ void main(){float tw=pow(.5+.5*sin(uT*(3.+9.*aH)+aH*97.),3.);vA=aA*mix(.45,1.,tw
     poke() { st.jump = st.spin = 1; st.joy = 2; for (let i = 0; i < 150; i++) this.spark(.42); }, cheer() { st.jump = 1; st.joy = 3; for (let i = 0; i < 230; i++) this.spark(.6); }, talk(s = 2.4) { st.talk = s; },
     spark(v) { // 날개 둘레에서 흩어진다
       const i = di = (di + 1) % N, d = dust[i], a = Math.random() * 6.2832, r = .05 + Math.random() * .10, star = Math.random() < .045; d.p.copy(g.position); d.p.x += Math.cos(a) * r; d.p.y += .12 + Math.sin(a) * r * .9; d.p.z += (Math.random() - .6) * .07; d.v.set((Math.random() - .5) * v - st.vx * .12, (Math.random() - .35) * v * .8, (Math.random() - .5) * v); d.l = 1; d.k = .24 + Math.random() * .42; sz[i] = star ? 1.1 + Math.random() * 1.1 : .24 + Math.random() ** 3 * .55; sh[i] = Math.random(); dg.attributes.aS.needsUpdate = dg.attributes.aH.needsUpdate = true; },
-    update(dt, t, { mode, minutes, lamp, still, kx = 1, mouse, idle }) {
+    update(dt, t, { mode, minutes, lamp, still, kx = 1, mouse, idle, eye }) {
       if (!st.anchor || !cur) return; const A = st.anchor, px = PIXIE.has(kind); if (st.lead) mode = 'fly'; const flying = mode === 'fly', study = mode === 'study';
       if (st.lead) to.copy(st.lead); else { if (flying && !still) to.set(A.fly[0] + Math.sin(t * .42) * .28, A.fly[1] + Math.sin(t * .9) * .06 + Math.sin(t * .31) * .05, A.fly[2] + Math.sin(t * .27) * .12); else to.set(...(flying ? A.fly : A.home)); to.x *= kx; }
       prev.copy(g.position); if (st.first) { g.position.copy(to); st.first = false; } else g.position.lerp(to, 1 - Math.exp(-dt * (st.lead ? 5 : flying ? 1.6 : 3)));
@@ -40,6 +41,8 @@ void main(){float tw=pow(.5+.5*sin(uT*(3.+9.*aH)+aH*97.),3.);vA=aA*mix(.45,1.,tw
       const j = 1 - st.jump, hop = st.jump > 0 ? Math.abs(Math.sin(j * Math.PI * 2)) * (1 - j * .55) * .62 : 0, sq = st.jump > 0 ? Math.sin(j * Math.PI * 4) * .10 * (1 - j) : 0, amp = px ? .35 : 1, br = Math.sin(t * 2.1) * .018 * amp + (st.talk > 0 ? Math.abs(Math.sin(t * 10)) * .035 * amp : 0) + (st.joy > 0 ? Math.sin(t * 13) * .022 * amp : 0);
       body.position.y = hop + air * Math.sin(t * 2.4) * .06; body.scale.set(1 - br * .6 - sq * .6, 1 + br + sq, 1 - br * .6 - sq * .6);
       const s1 = 1 - st.spin; st.look = damp(st.look, study ? 0 : (mouse?.x ?? 0) * .26, 4, dt); st.nod = damp(st.nod, study ? .16 + Math.sin(t * .6) * .03 : -(mouse?.y ?? 0) * .08, 4, dt); body.rotation.set(st.nod + air * (.06 + Math.abs(vx) * .14), (flying ? THREE.MathUtils.clamp(vx * 1.4, -.7, .7) : -.18) + st.look + (st.spin > 0 ? s1 * s1 * (3 - 2 * s1) * 6.2832 : 0), Math.sin(t * .85) * .035 - vx * .45 * air + (st.joy > 0 ? Math.sin(t * 7) * .07 : 0));
+      // 밖에서는 풍경을 보다가 이따금 이쪽을 돌아본다. 말할 때와 좋아할 때는 꼭 얼굴을 보인다
+      const see = eye && st.lead ? (st.talk > 0 || st.joy > 0 || st.re || t % 19 < 11 ? 1 : .22) : 0; st.see = damp(st.see || 0, see, 1.7, dt); if (st.see > .002 && eye) { E3.copy(eye); g.parent?.worldToLocal(E3); E3.sub(g.position); E3.y -= cur.h * .5 * g.scale.y; E3.applyQuaternion(Q3.copy(g.quaternion).invert()); const yw = Math.atan2(E3.x, E3.z), pt = -Math.atan2(E3.y, Math.hypot(E3.x, E3.z)), k = st.see; body.rotation.y += (yw + Math.sin(t * .5) * .06 - body.rotation.y) * k * (st.spin > 0 ? 0 : 1); body.rotation.x += (pt * .85 + st.nod * .4 - body.rotation.x) * k; }
       const fast = air > .05 || st.jump > 0; cur.rig.wings.forEach(([w, k, b], i) => { w.rotation.y = k * (b + (fast ? Math.sin(t * 28 - (i % 2) * .8) * .50 : Math.sin(t * 1.5 - (i % 2) * .5) * .20)); });
       const R = cur.rig, gust = .5 + .5 * Math.sin(t * .37); if (px) { // 관절: 머리, 팔, 다리, 머리카락, 옷자락이 저마다 늦게 따라온다
         const wv = st.talk > 0 && !study ? Math.sin(t * 8) * .22 + .20 : 0, jy = st.joy > 0 ? 1 : 0; R.head.rotation.set(study ? .20 + Math.sin(t * .6) * .03 : Math.sin(t * 1.1) * .03 - (mouse?.y ?? 0) * .10, (mouse?.x ?? 0) * .22 * (study ? .3 : 1), -.05 + Math.sin(t * .7) * .055 + (jy ? Math.sin(t * 7) * .09 : 0) - vx * .12);

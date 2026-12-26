@@ -19,18 +19,22 @@
 
 <div id="ui">
   <section id="place" aria-label="장소와 풍경 설정">
-    <div class="bar">
+    <div class="tbars"><div class="bar">
       <button id="homeBtn" type="button" aria-label="첫 화면으로" title="첫 화면으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.200L12 4.500l8 6.700M6.200 9.600V19.500h11.600V9.600M10 19.500v-5h4v5"/></svg></button>
       <button id="placeBtn" type="button" aria-expanded="false" aria-controls="placePanel"><span id="placeName"></span><small id="placeSub"></small></button>
+    </div>
+    <div class="bar acts" role="group" aria-label="보기와 쉬기">
       <button id="winBtn" type="button" aria-pressed="false">창문 열기</button>
       <button id="wideBtn" type="button" aria-pressed="false">탁 트인 뷰</button>
       <button id="seatBtn" type="button" aria-pressed="false">앞자리에 앉기</button>
+      <i class="gap" aria-hidden="true"></i>
       <button id="restBtn" type="button">나가서 쉬기</button>
       <button id="hearthBtn" type="button" title="벽난로 앞에 앉아 불을 바라봐요 (K)" hidden>벽난로 불멍</button>
       <span id="water" role="group" aria-label="물가" hidden><button id="dipBtn" type="button" title="물가로 바로 가서 발을 담가요 (Q)">발 담그기</button><button id="gazeBtn" type="button" title="발 없이 물만 조용히 바라봐요 (K)">물멍</button></span>
       <button id="fireBtn" type="button" aria-pressed="false" hidden>불꽃놀이</button>
-      <button id="folkBtn" type="button" aria-pressed="true" aria-label="사람 보이기" title="사람 보이기 / 숨기기 (G)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.3-3.600 2.500-5.500 5.500-5.500s5.200 1.900 5.500 5.500M15.500 5.300a3 3 0 0 1 0 5.500M17 13.800c2.100.6 3.300 2.400 3.500 5.200"/><path class="no" d="M4 3.500l16 17"/></svg></button>
-    </div>
+      <button id="fairyBtn" type="button" class="only" aria-pressed="true" aria-label="요정 보이기" title="요정 보이기 / 숨기기 (Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.200l1.900 4.100 4.500.5-3.300 3 .9 4.400-4-2.200-4 2.200.9-4.400-3.300-3 4.500-.5zM19.500 4v2.600M18.200 5.300h2.600M4.500 16.500v2M3.500 17.500h2"/><path class="no" d="M4 3.500l16 17"/></svg></button>
+      <button id="folkBtn" type="button" class="only" aria-pressed="true" aria-label="사람 보이기" title="사람 보이기 / 숨기기 (G)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.3-3.600 2.500-5.500 5.500-5.500s5.200 1.900 5.500 5.500M15.500 5.300a3 3 0 0 1 0 5.500M17 13.800c2.100.6 3.300 2.400 3.500 5.200"/><path class="no" d="M4 3.500l16 17"/></svg></button>
+    </div></div>
     <div id="placePanel" class="sheet" hidden></div>
   </section>
 
