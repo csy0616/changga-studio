@@ -6,24 +6,42 @@ from dagwa3d import U
 TAU=math.tau;N3=noise.noise;R=lib.R
 def taiyaki(e=None):
     e=foods.E if e is None else e;S=.00065
-    def f(X,Y,Z): # +x 꼬리, -x 머리
-        sm=lambda a,b,k:(lambda h:b*(1-h)+a*h-k*h*(1-h))(np.clip(.5+.5*(b-a)/k,0,1));w1=nz3(X.shape,9,4)*.0005
-        # 몸은 물고기 유선형, 주둥이는 뾰족하고 등이 배보다 높다
-        u=np.clip((X+.054)/.084,0,1);up=.0275*np.sin(math.pi*u**.66)**.80;dn=.0235*np.sin(math.pi*u**.74)**.78;y=Y-.0015;d=np.where(y>0,y-up,-y-dn)*.80;d=np.maximum(d,-(X+.0525)*.9);d=np.maximum(d,X-.030)
-        v=np.clip((X-.016)/.036,0,1);tw=.0070+.0215*v**1.25;end=.0520-.0100*np.exp(-(y/.0085)**2);d=sm(d,np.maximum(np.maximum(np.abs(y+.0005)-tw,-(X-.014))*.85,(X-end)*.9),.0050)
-        fx=X-.002;fl=np.maximum(np.maximum(y-(.0300+.0085*np.clip((fx+.020)/.030,0,1)-.0090*np.clip((fx-.010)/.010,0,1)**2),-(y-.012)),np.maximum(-(fx+.022)+(y-.02)*.55,(fx-.0165)-(y-.026)*.25))*.8;d=sm(d,fl,.0035);fb=np.maximum(np.maximum(-y-.0300+.10*np.abs(X-.004),(y+.012)),np.maximum(-(X+.007)-(y+.02)*.35,X-.0150-(y+.024)*-.3))*.8;d=sm(d,fb,.0035);d+=w1
-        body=np.clip(-(np.where(y>0,y-up,-y-dn))/.019,0,1);th=.0046+.0094*np.sin(body*1.45)**.75*(1-.35*v)+.0009*(v>0)
-        rel=np.zeros_like(X);k=.0069;gx=(X+.018)/k;row=np.floor(gx);cxs=gx-row;oy=y/(k*1.08)+.5*(row%2);cyy=oy-np.floor(oy)-.5;r=np.hypot(cxs*.95,cyy*1.12);sc=np.clip((X+.020)/.004,0,1)*np.clip((.021-X)/.005,0,1)*np.clip(body*5-.35,0,1);rel+=sc*(.0011*np.clip((.60-r)/.10,0,1)*(1-.55*cxs)-.0006)
-        gill=np.hypot((X+.052)*1.05,y)-.0305;rel+=.0013*np.exp(-(gill/.0013)**2)*(np.abs(y)<.019)*(X>-.036)-.0008*np.exp(-((gill+.0026)/.0012)**2)*(np.abs(y)<.019)*(X>-.036);ey=np.hypot(X+.0372,y-.0072);rel+=.0016*np.sqrt(np.clip(1-(ey/.0030)**2,0,1))-.0011*np.exp(-((ey-.0040)/.0008)**2)+.0006*np.exp(-((ey-.0054)/.0009)**2)
-        mo=np.abs(y+.0042+.16*(X+.052)+18*(X+.052)**2*0);rel-=.0016*np.exp(-(mo/.0008)**2)*np.clip((-.0415-X)/.003,0,1);ra=np.arctan2(y,X-.004);rel+=.0009*np.cos(ra*30)*np.clip((X-.030)/.007,0,1);rel+=.0009*np.cos((X-.35*(y-.02))*1150)*np.clip((y-up+.001)/.003,0,1);rel+=.0009*np.cos((X+.35*(y+.02))*1150)*np.clip((-y-dn+.001)/.003,0,1);pf=np.hypot((X+.010)/.0085,(y+.0085)/.0046);rel+=sc*0+.0013*np.clip((1-pf)*3,0,1)*(1+.25*np.cos((y+.0085-.3*(X+.01))*1700))
-        t=th+rel*.92+.00022*nz3(X.shape,3,7)+.00035*nz3(X.shape,7,8);q=(np.abs(Z)-t)*.8;b=.0020;a=d+b;c=q+b;m=np.minimum(np.maximum(a,c),0)+np.hypot(np.maximum(a,0),np.maximum(c,0))-b;return np.minimum(m,np.maximum((d-.0014+w1)*.9,np.abs(Z)-.00055)) # 틀 사이로 얇게 눌린 테두리
+    def f(X,Y,Z): # +x 꼬리, -x 머리. 쇠틀에서 갓 나온 반듯한 물고기: 통통한 몸, 부채꼴 꼬리, 겹친 비늘
+        smn=lambda a,b,k:(lambda h:b*(1-h)+a*h-k*h*(1-h))(np.clip(.5+.5*(b-a)/k,0,1));w1=nz3(X.shape,5,4)*.00022;cx=-.0125;A=.0415
+        # 몸: 머리 쪽이 둥글고 꼬리 쪽으로 매끈하게 가늘어진다
+        u=np.clip((X-cx)/A,-1,1);hf=.0268*np.sqrt(np.clip(1-u*u,0,1))*(1-.10*u-.05*u*u);d=np.where(np.abs(X-cx)<A*.999,np.abs(Y)-hf,np.hypot((X-cx)*np.sign(X-cx)-A,Y))*np.where(np.abs(u)>.8,.62,.90);d=np.maximum(d,-(X-cx+A)*.9)
+        # 꼬리: 잘록한 목에서 위아래로 갈라지는 두 잎
+        for s_ in(-1,1):
+            ax,ay,bx,by=.0205,s_*.0020,.0428,s_*.0180;px,py=X-ax,Y-ay;vx,vy=bx-ax,by-ay;L=vx*vx+vy*vy;t_=np.clip((px*vx+py*vy)/L,0,1);r_=.0062+.0050*np.sin(math.pi*np.clip(t_*.62+.30,0,1))+.0012*t_;lobe=np.hypot(px-vx*t_,py-vy*t_)-r_;d=smn(d,lobe,.0045)
+        # 등지느러미와 배지느러미: 끝이 둥근 낮은 산
+        def fin(d,x0,x1,y0,h,lean,sg):
+            q=np.clip((X-x0)/(x1-x0),0,1);top=y0+h*np.sin(math.pi*q**lean)**.72;return smn(d,np.maximum(np.maximum(sg*Y-top,-(sg*Y-y0+.010)),np.maximum(x0-X,X-x1))*.75,.0030)
+        d=fin(d,-.0300,.0095,.0212,.0142,1.30,1);d=fin(d,-.0150,.0085,.0212,.0105,1.10,-1);d+=w1
+        body=np.clip(1-np.sqrt(np.clip(((X-cx)/A)**2+(Y/.0268)**2,0,4)),0,1);th=.0056+.0098*np.sin(np.clip(body*1.9,0,1)*1.5708)**.82
+        rel=np.zeros_like(X);inn=np.clip(-d/.0022,0,1)
+        # 비늘: 머리 쪽이 볼록한 반달을 한 칸씩 어긋나게
+        k=.0088;kx=.0070;gx=(X+.0165)/kx;row=np.floor(gx);sc=np.zeros_like(X);reg=np.clip((X+.0170)/.0015,0,1)*np.clip((.0205-X)/.004,0,1)*np.clip(body*9-.9,0,1)
+        for o in(0,1):
+            rw=row-o;xx=(gx-rw)*kx;yy=Y/k+.5*(np.mod(rw,2));yy=(yy-np.floor(yy)-.5)*k;rr=np.hypot(xx-.0002,yy*1.02);e_=.0062
+            sc=np.maximum(sc,np.exp(-((rr-e_)/.00072)**2)*(xx>0)*(rw>=0)*(1.0 if o==0 else .95))
+        rel+=reg*sc*.00125
+        # 아가미 두 겹, 눈, 웃는 입
+        gr=np.hypot((X+.0495)*1.0,Y*.92);gm=(np.abs(Y)<.0200)*(X>-.040)*inn
+        rel+=gm*(.00165*np.exp(-((gr-.0285)/.00120)**2)-.0009*np.exp(-((gr-.0262)/.0011)**2))
+        ey=np.hypot(X+.0375,Y-.0070);rel+=.0021*np.sqrt(np.clip(1-(ey/.0030)**2,0,1))-.0010*np.exp(-((ey-.0037)/.0007)**2)+.0010*np.exp(-((ey-.0050)/.0008)**2)
+        my=-.0060+130*(X+.0440)**2*.35;rel-=.0017*np.exp(-((Y-my)/.00085)**2)*np.clip((-.0365-X)/.0025,0,1)
+        # 가슴지느러미와 꼬리, 지느러미의 살
+        fx=X+.0185;fy=Y+.0085;ca,sa=math.cos(-.30),math.sin(-.30);px=fx*ca+fy*sa;py=-fx*sa+fy*ca;ql=np.clip(px/.0205,0,1);wd=.0074*np.sin(math.pi*np.clip(ql*.80+.08,0,1))**.75;pd=np.where((px>0)&(px<.0205),np.abs(py)-wd,.004);inside=np.clip(-pd/.0016,0,1);near=np.clip(1-pd/.0016,0,1)
+        rel=rel*(1-near)+inside*(.0022+.00075*np.cos(np.arctan2(py,px+.006)*24)*np.clip((ql-.18)*5,0,1))
+        ta=np.arctan2(Y,X-.0100);rel+=inn*.00105*np.cos(ta*36)*np.clip((X-.0290)/.004,0,1);oy=np.abs(Y)-.0268*np.sqrt(np.clip(1-u*u,0,1));rel+=inn*.0009*np.cos((X-.25*np.abs(Y))*1500)*np.clip((oy+.0004)/.0025,0,1)*(X<.012)
+        t=th+rel+.00012*nz3(X.shape,3,7)+.00016*nz3(X.shape,7,8);q=(np.abs(Z)-t)*.8;b=.0024;a=d+b;c=q+b;m=np.minimum(np.maximum(a,c),0)+np.hypot(np.maximum(a,0),np.maximum(c,0))-b;return np.minimum(m,np.maximum((d-.0010+w1)*.9,np.abs(Z)-.00050)) # 틀 사이로 얇게 눌린 테두리
     m=Mat('ty',rough=.62,coat=.06,cr=.4,sss=.28,sr=(.003,.0016,.0006),ss=1);s=m.n('ShaderNodeSeparateXYZ');m.l(m.co(),s.inputs[0]);n=m.noise(26,7,.64);n2=m.noise(150,5,.6);g=m.n('ShaderNodeNewGeometry').outputs['Pointiness'];h=m.math('ADD',m.math('ADD',m.math('MULTIPLY',n,1.05),m.math('MULTIPLY',n2,.22)),m.math('ADD',m.math('MULTIPLY',m.math('SUBTRACT',m.ramp(m.ao(.004),[(.35,0.),(.95,1.)]),.5),.22),m.math('MULTIPLY',m.math('ABSOLUTE',s.outputs[2]),7)))
-    m.to(m.ramp(h,[(.52,'#f3d48e'),(.66,'#e6b263'),(.79,'#cd8438'),(.92,'#a65a1c'),(1.05,'#6f3410')]),'Base Color');m.to(m.ramp(n2,[(.3,.52),(.7,.74)]),'Roughness');m.bump(m.noise(330,6,.68),.55,.0008);m.bump(m.ramp(m.vor(240),[(.0,0.),(.22,1.)]),.30,.0006)
-    o=obj(field(f,(-.058,.056),(-.036,.044),(-.0165,.0165),S),m,'ty');an=Mat('an',rough=.38,coat=.4,sss=.2,sr=(.002,.0008,.0006),ss=1);an.to(an.ramp(an.noise(170,6),[(.3,'#2e110f'),(.7,'#5a2620')]),'Base Color');an.bump(an.vor(190),.9,.0024);A=obj(ico(1,5,lambda v:Vector((v.x*.0290-.0135,v.y*.0140,v.z*.0072))*(1+.05*N3(v*4))),an,'an');M=Matrix.Rotation(math.radians(-90),4,'Z');C=cutc(e,[[(.012,.048,0,.0195)],[(-.010,.042,0,.0205),(.018,.028,0,.0180)],[(-.022,.026,0,.0170),(.004,.018,0,.0200)],[(-.014,.004,0,.0210),(.016,.002,0,.0190)]]);O=[o,A]
+    m.to(m.ramp(h,[(.50,'#f2cf86'),(.66,'#e7b05c'),(.82,'#d08a3a'),(.97,'#b06624'),(1.12,'#7c3f14')]),'Base Color');m.to(m.ramp(n2,[(.3,.52),(.7,.74)]),'Roughness');m.bump(m.noise(330,6,.68),.32,.0006);m.bump(m.ramp(m.vor(240),[(.0,0.),(.22,1.)]),.16,.0005)
+    o=obj(field(f,(-.0585,.056),(-.038,.042),(-.0205,.0205),S),m,'ty');an=Mat('an',rough=.38,coat=.4,sss=.2,sr=(.002,.0008,.0006),ss=1);an.to(an.ramp(an.noise(170,6),[(.3,'#2e110f'),(.7,'#5a2620')]),'Base Color');an.bump(an.vor(190),.9,.0024);A=obj(ico(1,5,lambda v:Vector((v.x*.0310-.0135,v.y*.0165,v.z*.0105))*(1+.05*N3(v*4))),an,'an');M=Matrix.Rotation(math.radians(-90),4,'Z');C=cutc(e,[[(.013,.050,0,.0200)],[(.0,.136,0,.1000),(-.015,.044,0,.0170),(.017,.034,0,.0175)],[(.0,.118,0,.1000),(-.020,.026,0,.0165),(.004,.025,0,.0170),(.024,.018,0,.0165)],[(.0,.097,0,.1000),(-.022,.012,0,.0185),(-.002,.004,0,.0170),(.018,.004,0,.0180),(.034,.014,0,.0150)]]);O=[o,A]
     for q in O: q.matrix_world=Matrix.Translation((0,0,.056))@Matrix.Rotation(math.radians(82),4,'X')@M
     bpy.context.view_layer.update()
     if C:
-        T=Matrix.Translation((0,0,.056))@Matrix.Rotation(math.radians(82),4,'X');Q=[(*(T@Vector(c[:3])),c[3]) for c in C];cv=obj(ico(1,4,lambda v:Vector((v.x*.0290-.0135,v.y*.0140,v.z*.0072))*.985),an,'cut');cv.matrix_world=A.matrix_world;cv.hide_render=True;q=o.modifiers.new('c','BOOLEAN');q.object=cv;q.operation='DIFFERENCE';q.solver='EXACT';bitecut([o],Q,crumb('#efcd86','#fbe8b4','#cc9850',sc=420,bump=.0014));bitecut([A],Q,an)
+        T=Matrix.Translation((0,0,.056))@Matrix.Rotation(math.radians(82),4,'X');Q=[(*(T@Vector(c[:3])),c[3]) for c in C];cv=obj(ico(1,4,lambda v:Vector((v.x*.0310-.0135,v.y*.0165,v.z*.0105))*.985),an,'cut');cv.matrix_world=A.matrix_world;cv.hide_render=True;q=o.modifiers.new('c','BOOLEAN');q.object=cv;q.operation='DIFFERENCE';q.solver='EXACT';bitecut([o],Q,crumb('#efcd86','#fbe8b4','#cc9850',sc=420,bump=.0014));bitecut([A],Q,an)
     else: A.hide_render=True
     return dict(pitch=10,yaw=8)
 def neri(kind):

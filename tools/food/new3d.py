@@ -167,7 +167,7 @@ def takobit():
 # ── 핫초코 ──
 def snowtex():
     from PIL import Image,ImageDraw
-    p='/tmp/flake.png';W,H=2048,768;im=Image.new('L',(W,H),0);d=ImageDraw.Draw(im);rr=__import__('random').Random(4)
+    p='/root/work/food/flake.png';W,H=2048,768;im=Image.new('L',(W,H),0);d=ImageDraw.Draw(im);rr=__import__('random').Random(4)
     def flake(x,y,s,w):
         for k in range(6):
             a=k*math.pi/3+.1*0;ex,ey=x+s*math.cos(a),y+s*math.sin(a);d.line((x,y,ex,ey),fill=255,width=w)
@@ -219,10 +219,10 @@ def cane():
         k=min(range(len(P)),key=lambda j:(Vector(P[j])-v.co).length_squared);d=v.co-Vector(P[k]);a=math.atan2(d.y,d.x if k<18 else (d.x*math.cos((k-17)*.242)+d.z*math.sin((k-17)*.242)));at.data[i].color=((L[k]/.0125+a/TAU)%1,0,0,1)
     n=m.n('ShaderNodeAttribute');n.attribute_name='cc';s=m.n('ShaderNodeSeparateColor');m.l(n.outputs['Color'],s.inputs[0]);m.to(m.ramp(s.outputs[0],[(.0,'#fdf8f0'),(.03,'#c5101c'),(.48,'#c5101c'),(.52,'#fdf8f0')]),'Base Color');return obj(smooth(me),m,'cane')
 def gman():
-    m=Mat('gb',rough=.68,sss=.15,sr=(.003,.0014,.0005),ss=1);n=m.noise(110,7,.65);m.to(m.ramp(n,[(.3,'#8a4a1c'),(.7,'#bd7a3a')]),'Base Color');m.bump(n,.5,.0010);P=[(0,.0215,.0088),(0,.004,.0072),(0,-.004,.0074),(.0100,.0060,.0043),(.0150,.0085,.0044),(-.0100,.0060,.0043),(-.0150,.0085,.0044),(.0055,-.0135,.0047),(.0078,-.0190,.0046),(-.0055,-.0135,.0047),(-.0078,-.0190,.0046)]
+    m=Mat('gb',rough=.68,sss=.15,sr=(.003,.0014,.0005),ss=1);n=m.noise(110,7,.65);m.to(m.ramp(n,[(.3,'#8a4a1c'),(.7,'#bd7a3a')]),'Base Color');m.bump(n,.5,.0010);P=[(0,.0207,.0090),(0,.0126,.0066),(0,.0092,.0070),(0,.004,.0074),(0,-.004,.0074),(.0100,.0060,.0043),(.0150,.0085,.0044),(-.0100,.0060,.0043),(-.0150,.0085,.0044),(.0055,-.0135,.0047),(.0078,-.0190,.0046),(-.0055,-.0135,.0047),(-.0078,-.0190,.0046)]
     from skimage import measure;import numpy as np
     S=.00055;x=np.arange(-.022,.022,S);y=np.arange(-.027,.034,S);z=np.arange(-.0045,.0045,S);X,Y,Z=np.meshgrid(x,y,z,indexing='ij');d=None
-    for a,b,r in P: q=np.hypot(X-a,Y-b)-r;h=0 if d is None else np.clip(.5+.5*(q-d)/.0035,0,1);d=q if d is None else q*(1-h)+d*h-.0035*h*(1-h)
+    for a,b,r in P: q=np.hypot(X-a,Y-b)-r;h=0 if d is None else np.clip(.5+.5*(q-d)/.0042,0,1);d=q if d is None else q*(1-h)+d*h-.0042*h*(1-h)
     e=np.hypot(np.maximum(d+.0016,0),np.maximum(np.abs(Z)-.0012,0))-.0016+np.minimum(np.maximum(d+.0016,np.abs(Z)-.0012),0);v,f,_,_=measure.marching_cubes(e,0,spacing=(S,)*3);v+=np.array([x[0],y[0],z[0]]);obj(mesh([tuple(p) for p in v],[tuple(int(i) for i in t[::-1]) for t in f]),m,'gm');ic=Mat('ic',col='#fffaf0',rough=.3,coat=.4,sss=.3,ss=.001);z0=.0030
     ln=lambda p,r=.0007:tube([[(*q,z0,1) for q in p]],r,ic,res=5)
     ln([(.0042*math.sin(a),.0200-.0034*math.cos(a)) for a in [(-1.1+2.2*k/12) for k in range(13)]]);[obj(ico(1,2),ic,'d',(a,b,z0),(0,0,0),(r,r,.0007)) for a,b,r in((-.0030,.0238,.0010),(.0030,.0238,.0010),(0,.0068,.0011),(0,.0018,.0011),(0,-.0032,.0011))]
