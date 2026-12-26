@@ -5,7 +5,7 @@ export const TRACKS = {
   rain: { name: '빗소리', out: 1 }, drip: { name: '처마 낙숫물', out: 1 }, waves: { name: '파도', out: 1 }, river: { name: '강물', out: 1 }, spring: { name: '온천수', out: 1 }, pond: { name: '연못에 드는 물', out: 1 }, wind: { name: '바람', out: 1 },
   birds: { name: '새소리', out: 1 }, insects: { name: '풀벌레', out: 1 }, city: { name: '먼 도시', out: 1 }, bamboo: { name: '대나무 물받이', out: 1 }, furin: { name: '처마 풍경' }, fire: { name: '불꽃놀이', out: 1 }, bells: { name: '썰매 방울', out: 1 },
   murmur: { name: '사람들 말소리' }, hearth: { name: '모닥불' }, popcorn: { name: '팝콘 튀는 소리' }, projector: { name: '영사기' },
-  keyboard: { name: '키보드 도각도각', tool: 1 }, white: { name: '화이트 노이즈', tool: 1 }, brown: { name: '브라운 노이즈', tool: 1 },
+  keyboard: { name: '키보드 도각도각', tool: 1 }, keyfast: { name: '키보드 빠르게', tool: 1 }, white: { name: '화이트 노이즈', tool: 1 }, brown: { name: '브라운 노이즈', tool: 1 },
 };
 export const PRESET = {
   ocean: { music: .28, waves: .46, wind: .12 }, cafe: { music: .34, murmur: .40 }, onsen: { spring: .42, bamboo: .3, wind: .2 },
@@ -16,7 +16,9 @@ export const PRESET = {
 const REC = {
   rain: [['rain', { g: 1 }]], waves: [['waves', { g: 1 }]], river: [['stream', { rate: .94, lp: 1500, g: .5 }], ['waves', { lp: 1300, g: .5 }]],
   spring: [['stream', { rate: .92, lp: 4200, g: .95 }]], pond: [['stream', { rate: .80, lp: 1900, g: .75 }]], wind: [['wind', { lp: 1500, g: .9 }], ['wind', { rate: .74, lp: 900, g: .7 }]],
-  birds: [['birds', { g: 2.1 }]], insects: [['night', { rate: .94, lp: 5600, g: .75 }]], city: [['city', { lp: 1700, g: .9 }], ['city', { rate: .81, lp: 800, g: .6 }]], murmur: [['cafe', { lp: 2600, g: .8 }], ['cafe', { rate: .93, lp: 1500, g: .6 }]], hearth: [['fire', { g: .62 }]],
+  birds: [['birds', { g: 2.1 }]], insects: [['night', { rate: .94, lp: 5600, g: .75 }]], city: [['city', { lp: 1700, g: .9 }], ['city', { rate: .81, lp: 800, g: .6 }]], murmur: [['cafe', { lp: 2600, g: .8 }], ['cafe', { rate: .93, lp: 1500, g: .6 }]], hearth: [['fire', { g: 2 }]],
+  // 키보드: 이 작업실을 만든 사람이 자기 키보드를 직접 녹음한 소리
+  keyboard: [['typing', { g: .75 }]], keyfast: [['typingfast', { g: .75 }]],
   drip: [['rain', { rate: .9, hp: 700, lp: 3600, g: .30 }]],
 };
 /** 악기 한 음씩의 녹음. [한 칸의 길이(초), 각 칸의 음높이(미디)] */
@@ -26,8 +28,6 @@ const SPRITE = {
 const PERC = { sleigh1: 0, sleigh2: 1, logLo: 2, logHi: 3, bell1: 4, bell2: 5, bell3: 6, boom: 7, boomSoft: 8, drum: 9, drumHard: 10, drumSmall: 11, tap: 12, chime: 13 };
 /** 되풀이해 트는 짧은 소리들은 OfflineAudioContext에서 한 번 만들어 이어 붙인다. [길이, 크기, 쓰는 악기, 만드는 법] */
 const LOOPS = {
-  // 도각도각: 집중을 깨지 않게 박자, 세기, 음색을 고르게. 한 박자에 하나씩, 여덟 번째마다 스페이스를 조금 더 낮게
-  keyboard: [40.32, .030, 'keys', (k) => { const R = k.R, B = .21, n = Math.floor(k.L / B); for (let i = 0; i < n + 6; i++) { const t = .02 + i * B + (R() - .5) * .012, sp = i % 8 === 7, s = sp ? 5 : [0, 2, 1, 2][i % 4], r = (sp ? .84 : .90) + (R() - .5) * .02, g = (sp ? .62 : .70) + (R() - .5) * .05, p = [-.18, .12, -.06, .18][i % 4]; if (i % 32 > 28) continue; k.hit('keys', s, t, g, r, p, 1500); k.hit('keys', sp ? 9 : 8, t + .088, g * .42, r, p, 1300); } }],
   popcorn: [22, .030, 'keys', (k) => { const R = k.R; for (let t = .3; t < k.L; t += .05 + R() ** 2 * .75) k.hit('keys', R() * 5 | 0, t, .25 + R() * .75, 1.5 + R() * .9, (R() - .5) * 1.2, 1900); }],
   projector: [9, .030, 'keys', (k) => { k.noise('brown', 420, .5); for (let t = 0; t < k.L; t += 1 / 12) k.hit('keys', 8, t + k.R() * .002, .32 + k.R() * .06, .8, 0, 700); }],
   // 처마 끝에서 돌확으로 떨어지는 물방울. 드문드문, 멀리, 울림을 넉넉히
@@ -43,13 +43,15 @@ const SONGS = [
   { bpm: 66, c: [6, 1, 6, 5, 1, 2, 5, 1], m: [[L6, .5], [N1, .5], [N3, 1], [N2, 1], [N1, .5], [N2, .5], [N5, 1], [N3, 1], [L6, .5], [N2, .5], [N3, 1], [N6, 1], [N5, 1.5], [N3, .5], [N2, 1], [N3, .5], [N5, .5], [H1, 1], [N6, 1], [N5, .5], [N3, .5], [N2, 1], [N3, 1], [L5, .5], [L6, .5], [N2, 1], [N1, 1], [N1, 3]] },
 ];
 /** eat.mp3 안의 자리: [첫 칸, 벌 수], 한 칸은 1.2초 */
-const BANK = { crisp: [0, 4], crumb: [4, 5], crust: [9, 4], puff: [13, 4], chewC: [17, 5], chewS: [22, 5], snap: [27, 4], chewK: [31, 5], sip: [36, 3], glug: [39, 4], fizz: [43, 3], ice: [46, 3], slurp: [49, 3], coin: [52, 1], pop: [53, 1], set: [54, 1], clink: [55, 1], taiB: [56, 4], taiC: [60, 5], takB: [65, 4], takC: [69, 5], friB: [74, 4], friC: [78, 5], tea: [83, 3], gulp: [86, 4], cupset: [90, 2], glset: [92, 2], bub: [94, 3], soda: [97, 3], ice2: [100, 3], hotB: [103, 4], hotC: [107, 5], popB: [112, 4], popC: [116, 5] };
-const CK = (t) => [['friC', t, .66], ['friC', t + .44, .54], ['friC', t + .89, .42], ['chewC', t + 1.36, .34]], CC = (t, g = 1) => [['chewC', t, .62 * g], ['chewC', t + .52, .46 * g], ['chewC', t + 1.07, .28 * g]], CS = (t, g = 1) => [['chewS', t, .66 * g], ['chewS', t + .56, .50 * g], ['chewS', t + 1.15, .30 * g]];
+const BANK = { crisp: [0, 4], crumb: [4, 5], crust: [9, 4], puff: [13, 4], chewC: [17, 5], chewS: [22, 5], snap: [27, 4], chewK: [31, 5], sip: [36, 3], glug: [39, 4], fizz: [43, 3], ice: [46, 3], slurp: [49, 3], coin: [52, 1], pop: [53, 1], set: [54, 1], clink: [55, 1], taiB: [56, 4], taiC: [60, 5], takB: [65, 4], takC: [69, 5], friB: [74, 4], friC: [78, 5], tea: [83, 3], gulp: [86, 4], cupset: [90, 2], glset: [92, 2], bub: [94, 3], omi: [121, 3], swal: [124, 3], canB: [127, 4], canC: [131, 5], rOpen: [136, 2], rGlug: [138, 3], rMar: [141, 4], rFizz: [145, 3], cFizz: [148, 4], cGulp: [152, 4], cooB: [156, 4], cooC: [160, 4], cooD: [164, 4], cakB: [168, 4], cakC: [172, 5], mocB: [177, 4], mocC: [181, 6], soda: [97, 3], ice2: [100, 3], hotB: [103, 4], hotC: [107, 5], popB: [112, 4], popC: [116, 5] };
+const CC = (t, g = 1) => [['chewC', t, .62 * g], ['chewC', t + .52, .46 * g], ['chewC', t + 1.07, .28 * g]], CS = (t, g = 1) => [['chewS', t, .66 * g], ['chewS', t + .56, .50 * g], ['chewS', t + 1.15, .30 * g]];
 /** 음식마다의 먹는 박자: [소리, 시각, 크기] */
 const MEAL = {
-  crack: [['crisp', 0, .85], ['crumb', .05, .30], ...CC(.62)], crisp: [['crisp', 0, .42], ['crust', .01, .60], ...CC(.60, .8)], crunch: [['snap', 0, .95], ['crumb', .10, .22], ...CK(.50)], snow: [['crumb', 0, .34], ['puff', .02, .55], ['crumb', .34, .16], ['crumb', .74, .09]],
-  soft: [['puff', 0, .80], ...CS(.50)], taiyaki: [['taiB', 0, .95], ['taiC', .50, .72], ['taiC', .96, .56], ['takC', 1.46, .42]], tako: [['takB', 0, 1], ['takC', .58, .74], ['takC', 1.16, .56], ['chewS', 1.78, .34]], sip: [['tea', 0, .75], ['gulp', .82, .62], ['tea', 1.02, .55], ['gulp', 1.86, .46]], fizz: [['ice2', 0, .60], ['bub', .02, .85], ['soda', .14, .80], ['gulp', .72, .60], ['soda', .92, .62], ['gulp', 1.52, .50], ['bub', 1.60, .60], ['ice2', 2.05, .42], ['bub', 2.50, .34]], slurp: [['slurp', 0, .85], ...CS(1.05, .8)],
-  waffle: [['taiB', 0, .82], ['hotB', .03, .50], ['hotC', .56, .78], ['taiC', .60, .26], ['hotC', 1.10, .64], ['hotC', 1.68, .46]], hotdog: [['hotB', 0, 1], ['hotC', .58, .78], ['hotC', 1.12, .60], ['hotC', 1.70, .40]], popcorn: [['popB', 0, .95], ['popC', .46, .80], ['popC', .74, .72], ['popC', 1.06, .58], ['popC', 1.42, .42]], fried: [['friB', 0, 1], ['friC', .56, .82], ['friC', .98, .66], ['friC', 1.42, .48], ['chewC', 1.88, .32]], coin: [['coin', 0, .8]], pop: [['pop', 0, .8]], set: [['cupset', 0, .9]], clink: [['glset', 0, .9]],
+  crack: [['canB', 0, 1], ['canC', .72, .82], ['canC', 1.16, .70], ['canC', 1.66, .54], ['canC', 2.10, .42], ['chewC', 2.62, .34]], crisp: [['crisp', 0, .42], ['crust', .01, .60], ...CC(.60, .8)], crunch: [['cooB', 0, .84], ['cooC', 1.02, .92], ['cooC', 1.60, .82], ['cooD', 2.20, .80], ['cooD', 2.80, .62], ['cooD', 3.38, .44]], snow: [['crumb', 0, .34], ['puff', .02, .55], ['crumb', .34, .16], ['crumb', .74, .09]],
+  soft: [['cakB', 0, 1], ['cakC', .60, .90], ['cakC', 1.08, .78], ['cakC', 1.60, .66], ['cakC', 2.14, .50], ['cakC', 2.70, .34]], mochi: [['mocB', 0, 1], ['mocC', .72, .95], ['mocC', 1.18, .88], ['mocC', 1.64, .78], ['mocC', 2.12, .66], ['mocC', 2.62, .52], ['mocC', 3.14, .36]], taiyaki: [['taiB', 0, .95], ['taiC', .50, .72], ['taiC', .96, .56], ['takC', 1.46, .42]], tako: [['takB', 0, 1], ['takC', .66, .80], ['takC', 1.22, .66], ['takC', 1.80, .50], ['takC', 2.36, .36]], sip: [['tea', 0, .75], ['gulp', .82, .62], ['tea', 1.02, .55], ['gulp', 1.86, .46]], fizz: [['ice2', 0, .60], ['bub', .02, .85], ['soda', .14, .80], ['gulp', .72, .60], ['soda', .92, .62], ['gulp', 1.52, .50], ['bub', 1.60, .60], ['ice2', 2.05, .42], ['bub', 2.50, .34]], slurp: [['slurp', 0, .85], ...CS(1.05, .8)],
+  waffle: [['taiB', 0, .82], ['hotB', .03, .50], ['hotC', .56, .78], ['taiC', .60, .26], ['hotC', 1.10, .64], ['hotC', 1.68, .46]], hotdog: [['hotB', 0, 1], ['hotC', .58, .78], ['hotC', 1.12, .60], ['hotC', 1.70, .40]], popcorn: [['popB', 0, .95], ['popC', .46, .80], ['popC', .74, .72], ['popC', 1.06, .58], ['popC', 1.42, .42]], fried: [['friB', 0, 1], ['friC', .98, .86], ['friC', 1.42, .72], ['friC', 1.90, .56], ['friC', 2.36, .42], ['chewC', 2.86, .32]], coin: [['coin', 0, .8]], pop: [['rOpen', 0, 1], ['rFizz', .62, .9], ['rMar', 1.15, .5], ['rFizz', 1.45, .5]], ramune: [['rFizz', 0, .7], ['rGlug', .10, 1], ['rMar', .92, .62], ['gulp', 1.0, .50], ['rGlug', 1.30, .82], ['rFizz', 1.22, .5], ['gulp', 2.16, .56], ['rMar', 2.42, .80], ['rFizz', 2.40, .42]], cola: [['cFizz', 0, .9], ['ice2', .03, .42], ['cGulp', .42, .92], ['cFizz', .60, 1], ['cGulp', 1.02, 1], ['cFizz', 1.20, .95], ['cGulp', 1.62, .92], ['cFizz', 1.80, .80], ['cGulp', 2.22, .74], ['cFizz', 2.42, .50], ['ice2', 2.60, .75], ['cFizz', 3.05, .26]], rset: [['glset', 0, .8], ['rMar', .13, .8]], set: [['cupset', 0, .9]], clink: [['glset', 0, .9]],
+  // 궁중 차: 후루룩 없이. 찻물이 입술에 닿는 여린 물소리, 한참 뒤 조용히 한 번 넘기는 소리
+  omija: [['omi', 0, .62], ['swal', 2.15, .50]], lay: [['cupset', 0, .42]],
 };
 const url = (f) => (window.CHANGGA?.assets ?? '/') + 'audio/' + f + '.mp3';
 /** 끝과 처음을 겹쳐 이음매를 없앤다 */
@@ -111,10 +113,16 @@ export class Sound {
     if (use('music', ['piano', 'perc'])) this.play('music', (t, s, v) => this.lofiStep(t, s, v)); if (use('score', ['piano', 'string'])) this.play('score', (t, i, v) => this.scoreStep(t, i, v));
     if (use('festa', ['pipe', 'perc'])) this.play('festa', (t, i) => { const s = i % 32; if ([0, 3, 6, 8, 11, 14, 16, 19, 22, 24, 26, 28, 29, 30].includes(s)) this.perc(n.festa, s % 8 ? 'drum' : 'drumHard', t, s % 8 ? .38 : .5, 1.02); if (s % 4 === 2) this.perc(n.festa, 'tap', t, .16, 1.5); const m = [81, -1, 79, 76, 79, -1, -1, 81, 83, -1, 81, 79, 76, -1, -1, -1, 79, 81, 83, -1, 86, 83, 81, -1, 79, 76, 79, 81, 76, -1, -1, -1][s]; if (m > 0) this.note(n.festa, 'pipe', m, t, .15, { dur: [12, 28].includes(s) ? 1 : .42, slide: R() < .3 ? .6 : 0 }); return .275; });
   }
+  gayaB(v, pos, b) { return 60 / v.s.bpm * (1 + .035 * Math.sin(pos * .7) + (pos % 12 / 12 > .82 ? .10 : 0) + (pos + b >= v.total - .01 ? .3 : 0)); }
+  /** 지금부터 min(ms) 뒤에 처음 울리는 가야금 음까지 남은 시간. 다과를 드는 손이 가락에 얹힌다. 음악이 꺼져 있으면 min 그대로 */
+  beat(min = 0) {
+    const v = this.vals?.gayageum, c = this.ctx; if (!c || !this.on || this.muted || !v?.s || !(this.lv('gayageum') > 0)) return min; const now = c.currentTime, to = now + min / 1000, cap = to + 1.6, out = (t) => (t <= cap ? (t - now) * 1000 : min);
+    for (const t of v.on || []) if (t >= to) return out(t); let t = v.t, pos = v.pos; for (const [d, b] of v.q || []) { if (d && t >= to) return out(t); if (t > cap) break; t += b * this.gayaB(v, pos, b); pos += b; } return min;
+  }
   /** 가야금 독주. 정해진 곡을 사람이 타듯 연주한다: 오른손 가락에 왼손 저음을 받치고, 구절 끝에서 숨을 고른다 */
-  gayaStep(t, v) {
+  gayaStep(t, v) { // 박 하나의 길이는 gayaB가 정한다
     const R = Math.random, to = this.send.gayageum; if (!v.q?.length) { let k; do k = R() * SONGS.length | 0; while (k === v.k && SONGS.length > 1); v.k = k; v.s = SONGS[k]; v.q = v.s.m.map((a) => [...a]); v.pos = 0; v.total = v.s.m.reduce((a, b) => a + b[1], 0); if (v.once) { v.once = 1; return 5 + R() * 4; } v.once = 1; }
-    const S = v.s, [d, b] = v.q.shift(), bar = v.pos / 3 | 0, on = v.pos % 3, ph = (v.pos % 12) / 12, end = v.pos + b >= v.total - .01, B = 60 / S.bpm * (1 + .035 * Math.sin(v.pos * .7) + (ph > .82 ? .10 : 0) + (end ? .3 : 0)); const jit = () => (R() - .5) * .018;
+    const S = v.s, [d, b] = v.q.shift(), bar = v.pos / 3 | 0, on = v.pos % 3, ph = (v.pos % 12) / 12, end = v.pos + b >= v.total - .01, B = this.gayaB(v, v.pos, b); if (d) (v.on = (v.on || []).slice(-7)).push(t); const jit = () => (R() - .5) * .018;
     if (d) this.note(to, 'string', d, t + jit() + .01, (.27 + .07 * Math.sin(ph * 3.1416) + (on < .01 ? .035 : 0)) * (.94 + R() * .12), { bend: b >= 1.5 ? .07 : 0, lp: 5200 });
     // 왼손: 첫 박에 뿌리음, 다음 박에 다섯째 음과 옥타브를 여리게
     for (let q = Math.ceil(v.pos - .001); q < v.pos + b - .001; q++) { const c = S.c[(q / 3 | 0) % S.c.length], n = ACC[c][q % 3], at = t + (q - v.pos) * B + jit() + (q % 3 ? 0 : .012); if (q % 3 && R() < .16) continue; if (n !== d) this.note(to, 'string', n, at, q % 3 ? .085 + R() * .02 : .17, { lp: q % 3 ? 3400 : 2800 }); }
@@ -144,7 +152,7 @@ export class Sound {
   bite(kind, pace = 1, relish = 1) {
     if (!this.on || this.muted) return; const b = this.want('eat'); if (kind === 'load' || !b) return; const P = MEAL[kind]; if (!P) return; const c = this.ctx, R = Math.random, t0 = c.currentTime + .01;
     if (!this.mouth) { const m = this.mouth = c.createGain(), v = c.createConvolver(), w = c.createGain(); m.gain.value = .62; v.buffer = impulse(c, .34, .35); w.gain.value = .16; m.connect(this.out); m.connect(v).connect(w).connect(this.out); this.chews = []; }
-    for (const q of this.chews) { q.a.gain.cancelScheduledValues(t0); q.a.gain.setTargetAtTime(0, t0, .04); q.s.stop(t0 + .25); } this.chews = []; const tempo = (.93 + R() * .16) * (kind === 'sip' || kind === 'fizz' ? pace : relish), gone = {};
+    for (const q of this.chews) { q.a.gain.cancelScheduledValues(t0); q.a.gain.setTargetAtTime(0, t0, .04); q.s.stop(t0 + .25); } this.chews = []; const tempo = (.93 + R() * .16) * (/^(sip|fizz|omija|ramune|cola)$/.test(kind) ? pace : relish), gone = {};
     for (const [k, t, g] of P) { const [i, n] = BANK[k]; let v; do v = R() * n | 0; while (n > 1 && v === gone[k]); gone[k] = v; const s = c.createBufferSource(), a = c.createGain(), pan = c.createStereoPanner(), at = t0 + (t ? t * tempo + (R() - .5) * .09 : 0); s.buffer = b; s.playbackRate.value = .94 + R() * .12; a.gain.value = g * (.86 + R() * .28); pan.pan.value = (R() - .5) * .22; s.connect(a).connect(pan).connect(this.mouth); s.start(at, (i + v) * 1.2, 1.18); if (t > .3) this.chews.push({ s, a }); }
   }
   /** 발장구: 세기만큼 크게, 첨벙 */
